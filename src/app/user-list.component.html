@@ -1,0 +1,2256 @@
+<ng-container *ngIf="activeSection() === 'auth'; else workspaceView">
+  <div class="auth-shell">
+    <section class="auth-hero">
+      <img class="brand-image" src="4viso-logo.png" alt="4VISO" />
+
+      <div class="auth-hero__copy">
+        <span class="eyebrow-pill">Risk Intelligence Portal</span>
+        <h1>{{ pageMeta().title }}</h1>
+        <p>{{ pageMeta().subtitle }}</p>
+
+        <div class="auth-feature-grid">
+          <article *ngFor="let feature of authFeatures" class="auth-feature-card">
+            <span class="auth-feature-card__icon"></span>
+            <div>
+              <h2>{{ feature.title }}</h2>
+              <p>{{ feature.detail }}</p>
+            </div>
+          </article>
+        </div>
+      </div>
+
+      <div class="auth-orb auth-orb--mint"></div>
+      <div class="auth-orb auth-orb--blue"></div>
+
+      <p class="auth-footer-copy">Copyright 2026 4VISO Solutions Inc. All rights reserved.</p>
+    </section>
+
+    <section class="auth-panel">
+      <div class="auth-card">
+        <div>
+          <h2>{{ authMode() === 'create' ? 'Create an account' : 'Welcome back' }}</h2>
+          <p>Enter your credentials to access the risk portal.</p>
+        </div>
+
+        <label *ngIf="authMode() === 'create'" class="field">
+          <span>Full name</span>
+          <input type="text" [(ngModel)]="authForm.name" placeholder="Operations Lead" />
+        </label>
+
+        <label class="field">
+          <span>Email address</span>
+          <input type="email" [(ngModel)]="authForm.email" placeholder="name@company.com" />
+        </label>
+
+        <label class="field">
+          <span>Password</span>
+          <input type="password" [(ngModel)]="authForm.password" placeholder="Enter your password (min. 6 characters)" />
+        </label>
+
+        <div class="auth-card__row">
+          <label class="checkbox-field">
+            <input type="checkbox" [(ngModel)]="authForm.remember" />
+            <span>Remember me</span>
+          </label>
+        </div>
+
+        <button type="button" class="button button--primary button--block" (click)="enterPortal()">
+          {{ authMode() === 'create' ? 'Sign up for an account' : 'Login to Portal' }}
+        </button>
+
+        <button type="button" class="button button--ghost button--block" (click)="toggleAuthMode()">
+          {{ authMode() === 'create' ? 'Already have an account? Login' : 'Need an account? Sign up' }}
+        </button>
+      </div>
+    </section>
+  </div>
+</ng-container>
+
+<ng-template #workspaceView>
+  <div class="workspace-shell">
+
+    <!-- ── Topbar ── -->
+    <header class="workspace-topbar">
+      <div class="workspace-topbar__brand">
+        <img class="brand-image brand-image--compact" src="4viso-logo.png" alt="4VISO" />
+      </div>
+
+      <label class="topbar-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm0 0 8 8" />
+        </svg>
+        <input
+          type="search"
+          [ngModel]="searchQuery()"
+          (ngModelChange)="setSearchQuery($event)"
+          placeholder="Search stops, lanes, risk events..."
+        />
+      </label>
+
+      <div class="workspace-topbar__actions">
+        <button type="button" class="icon-button" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 4.5a4 4 0 0 0-4 4v2.4c0 .8-.3 1.5-.8 2.1L6 14.5h12l-1.2-1.5a3.3 3.3 0 0 1-.8-2.1V8.5a4 4 0 0 0-4-4Z" />
+            <path d="M10.5 17a1.5 1.5 0 0 0 3 0" />
+          </svg>
+        </button>
+        <button type="button" class="profile-button" aria-label="Profile" (click)="logout()">KN</button>
+      </div>
+    </header>
+
+    <!-- ── Sidebar ── -->
+    <aside class="workspace-sidebar">
+      <nav class="sidebar-nav" aria-label="Primary">
+
+        <!-- Analysis — top-level -->
+        <button
+          type="button"
+          class="sidebar-link"
+          [class.sidebar-link--active]="activeSection() === 'analysis'"
+          (click)="navigateToSection('analysis')"
+        >
+          <svg class="sidebar-link__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <rect x="2" y="2" width="16" height="16" rx="2" />
+            <path d="M5 13l3-4 3 3 4-5" />
+          </svg>
+          Analysis
+        </button>
+
+        <!-- Lane Management group -->
+        <div class="sidebar-group" [class.sidebar-group--open]="laneManagementExpanded()">
+          <button
+            type="button"
+            class="sidebar-group__toggle"
+            [class.sidebar-group__toggle--active]="isLaneSection()"
+            (click)="toggleLaneManagement()"
+          >
+            <svg class="sidebar-link__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <circle cx="4" cy="10" r="2.2" />
+              <circle cx="16" cy="5" r="2.2" />
+              <circle cx="16" cy="15" r="2.2" />
+              <path d="M6.2 10h5.5M13.8 5H9.5l-3.3 5M13.8 15H9.5l-3.3-5" />
+            </svg>
+            <span>Lane Management</span>
+            <svg
+              class="sidebar-chevron"
+              [class.sidebar-chevron--open]="laneManagementExpanded()"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.8"
+              aria-hidden="true"
+            >
+              <path d="M6 8l4 4 4-4" />
+            </svg>
+          </button>
+
+          <div class="sidebar-group__children">
+            <button
+              type="button"
+              class="sidebar-link sidebar-link--sub"
+              [class.sidebar-link--active]="activeSection() === 'all-lanes'"
+              (click)="navigateToSection('all-lanes')"
+            >All Lanes</button>
+            <button
+              type="button"
+              class="sidebar-link sidebar-link--sub"
+              [class.sidebar-link--active]="activeSection() === 'lane-builder'"
+              (click)="navigateToSection('lane-builder')"
+            >Lane Builder</button>
+            <button
+              type="button"
+              class="sidebar-link sidebar-link--sub"
+              [class.sidebar-link--active]="activeSection() === 'lane-editor'"
+              (click)="navigateToSection('lane-editor')"
+            >Lane Editor</button>
+            <button
+              type="button"
+              class="sidebar-link sidebar-link--sub"
+              [class.sidebar-link--active]="activeSection() === 'lane-overview'"
+              (click)="navigateToSection('lane-overview')"
+            >Lane Overview</button>
+          </div>
+        </div>
+
+      </nav>
+      <button type="button" class="sidebar-logout" (click)="logout()">Exit Portal</button>
+    </aside>
+
+    <!-- ── Main Content ── -->
+    <main class="workspace-content">
+      <section class="page-header">
+        <div>
+          <p class="page-eyebrow">{{ pageMeta().eyebrow }}</p>
+          <h1>{{ pageMeta().title }}</h1>
+          <p>{{ pageMeta().subtitle }}</p>
+        </div>
+
+        <div class="page-actions">
+          <button
+            *ngIf="activeSection() === 'lane-overview' || activeSection() === 'lane-editor'"
+            type="button"
+            class="button button--ghost"
+            (click)="openSupplyChainMap()"
+          >Supply Chain Map</button>
+          <button *ngIf="activeSection() === 'analysis'" type="button" class="button button--primary" (click)="exportAnalysis()">Export Analysis</button>
+        </div>
+      </section>
+
+      <ng-container [ngSwitch]="activeSection()">
+
+        <!-- ═══════════════════════════════════════════════════════════
+             LANE BUILDER — Create a new lane from scratch
+        ════════════════════════════════════════════════════════════ -->
+        <ng-container *ngSwitchCase="'lane-builder'">
+
+          <!-- Route preview banner -->
+          <div class="builder-banner">
+            <div class="builder-banner__route">
+              <div class="builder-banner__node">
+                <span class="builder-banner__dot builder-banner__dot--origin"></span>
+                <span>{{ getOriginLabel() || 'Origin pending' }}</span>
+              </div>
+              <div class="builder-banner__connector">
+                <div class="builder-banner__line"></div>
+                <span class="builder-banner__via">
+                  {{ builderCheckpoints().length ? (builderCheckpoints()[0].location?.code || 'VIA') : 'DIRECT' }}
+                </span>
+                <div class="builder-banner__line"></div>
+              </div>
+              <div class="builder-banner__node">
+                <span class="builder-banner__dot builder-banner__dot--dest"></span>
+                <span>{{ getDestLabel() || 'Destination pending' }}</span>
+              </div>
+            </div>
+            <p class="builder-banner__hint" *ngIf="builderMode() === null">Choose how you want to use Lane Builder.</p>
+            <p class="builder-banner__hint" *ngIf="builderMode() === 'new-group'">Creating a new lane group from scratch. Checkpoints are optional.</p>
+            <p class="builder-banner__hint" *ngIf="builderMode() === 'add-to-group'">
+              Adding a route to: <strong>{{ getTargetGroupLabel() || 'selected group' }}</strong>
+            </p>
+          </div>
+
+          <!-- Step 00 — Mode Selection (shown when no mode chosen yet) -->
+          <div *ngIf="builderMode() === null" class="builder-mode-select">
+            <button type="button" class="builder-mode-card" (click)="selectBuilderMode('new-group')">
+              <div class="builder-mode-card__icon">＋</div>
+              <div class="builder-mode-card__body">
+                <span class="builder-mode-card__title">Create New Lane Group</span>
+                <span class="builder-mode-card__desc">Design a brand-new origin → destination lane from scratch with its own group.</span>
+              </div>
+            </button>
+            <button type="button" class="builder-mode-card" (click)="selectBuilderMode('add-to-group')">
+              <div class="builder-mode-card__icon">⊕</div>
+              <div class="builder-mode-card__body">
+                <span class="builder-mode-card__title">Add Route to Existing Lane</span>
+                <span class="builder-mode-card__desc">Add a backup, alternative, or emergency route to an existing lane group.</span>
+              </div>
+            </button>
+          </div>
+
+          <!-- Step 00b — Group + Route Type (add-to-group mode only) -->
+          <section *ngIf="builderMode() === 'add-to-group'" class="builder-card">
+            <div class="builder-card__step-header">
+              <span class="builder-step-badge">00</span>
+              <div>
+                <h2>Target Lane Group &amp; Route Type</h2>
+                <p>Select which lane group this route belongs to and what kind of alternative it represents.</p>
+              </div>
+            </div>
+            <div class="form-grid form-grid--4col">
+              <div class="field" style="grid-column: span 2">
+                <span class="field__label">Lane Group <span class="field-required">*</span></span>
+                <select [ngModel]="builderTargetGroupId()" (ngModelChange)="setBuilderTargetGroup($event)">
+                  <option *ngFor="let g of allSelectableGroups()" [ngValue]="g.id">
+                    {{ g.origin }} → {{ g.destination }} · {{ g.routeCount }} route{{ g.routeCount !== 1 ? 's' : '' }}
+                  </option>
+                </select>
+              </div>
+              <div class="field" style="grid-column: span 2">
+                <span class="field__label">Route Type <span class="field-required">*</span></span>
+                <select [ngModel]="builderRouteType()" (ngModelChange)="selectBuilderRouteType($event)">
+                  <option>Backup Route</option>
+                  <option>Alternative Route</option>
+                  <option>Emergency Route</option>
+                  <option>Secondary Route</option>
+                  <option>Alternative Air Route</option>
+                  <option>Alternative Sea Route</option>
+                </select>
+              </div>
+            </div>
+            <div class="builder-mode-back">
+              <button type="button" class="button button--ghost button--sm" (click)="resetBuilderToModeSelect()">← Back to mode selection</button>
+            </div>
+          </section>
+
+          <!-- Back button for new-group mode -->
+          <div *ngIf="builderMode() === 'new-group'" class="builder-mode-back">
+            <button type="button" class="button button--ghost button--sm" (click)="resetBuilderToModeSelect()">← Back to mode selection</button>
+          </div>
+
+          <!-- Steps 01–04 visible only after mode is chosen -->
+          <ng-container *ngIf="builderMode() !== null">
+
+          <!-- Step 01 — Route Endpoints -->
+          <section class="builder-card">
+            <div class="builder-card__step-header">
+              <span class="builder-step-badge">01</span>
+              <div>
+                <h2>Route Endpoints</h2>
+                <p>Select the origin and destination. Start typing to search cities and airports.</p>
+              </div>
+            </div>
+            <div class="form-grid form-grid--4col">
+              <div class="field autocomplete-field">
+                <span class="field__label">Origin Location <span class="field-required">*</span></span>
+                <input type="text"
+                  [value]="originQuery()"
+                  (input)="setOriginQuery($any($event.target).value)"
+                  (focus)="openAutocomplete('origin')"
+                  (blur)="closeAutocompleteDelayed()"
+                  placeholder="Search city or airport..." />
+                <div *ngIf="autocompleteKey() === 'origin' && autocompleteSuggestions().length" class="autocomplete-dropdown">
+                  <button *ngFor="let loc of autocompleteSuggestions()" type="button" class="autocomplete-option" (mousedown)="selectOriginLoc(loc)">
+                    <span class="autocomplete-option__code">{{ loc.code }}</span>
+                    <span>{{ loc.city }}, {{ loc.country }}</span>
+                  </button>
+                </div>
+                <div *ngIf="builderOriginLoc()" class="autocomplete-selected">
+                  <span class="autocomplete-selected__code">{{ builderOriginLoc()!.code }}</span>
+                  <span>{{ builderOriginLoc()!.city }}, {{ builderOriginLoc()!.country }}</span>
+                </div>
+              </div>
+              <label class="field">
+                <span>Origin Site / Facility</span>
+                <input type="text" [(ngModel)]="routeConfig.originSite" placeholder="Pharma Hub Brussels" />
+              </label>
+              <div class="field autocomplete-field">
+                <span class="field__label">Destination Location <span class="field-required">*</span></span>
+                <input type="text"
+                  [value]="destQuery()"
+                  (input)="setDestQuery($any($event.target).value)"
+                  (focus)="openAutocomplete('dest')"
+                  (blur)="closeAutocompleteDelayed()"
+                  placeholder="Search city or airport..." />
+                <div *ngIf="autocompleteKey() === 'dest' && autocompleteSuggestions().length" class="autocomplete-dropdown">
+                  <button *ngFor="let loc of autocompleteSuggestions()" type="button" class="autocomplete-option" (mousedown)="selectDestLoc(loc)">
+                    <span class="autocomplete-option__code">{{ loc.code }}</span>
+                    <span>{{ loc.city }}, {{ loc.country }}</span>
+                  </button>
+                </div>
+                <div *ngIf="builderDestLoc()" class="autocomplete-selected">
+                  <span class="autocomplete-selected__code">{{ builderDestLoc()!.code }}</span>
+                  <span>{{ builderDestLoc()!.city }}, {{ builderDestLoc()!.country }}</span>
+                </div>
+              </div>
+              <label class="field">
+                <span>Destination Site / Facility</span>
+                <input type="text" [(ngModel)]="routeConfig.destinationSite" placeholder="LAX Distribution Center" />
+              </label>
+              <label class="field">
+                <span>Temperature Control</span>
+                <select [(ngModel)]="routeConfig.temperature">
+                  <option *ngFor="let option of temperatureOptions" [ngValue]="option">{{ option }}</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Service Level</span>
+                <select [(ngModel)]="routeConfig.serviceLevel">
+                  <option *ngFor="let option of serviceLevelOptions" [ngValue]="option">{{ option }}</option>
+                </select>
+              </label>
+            </div>
+            <div class="departure-row">
+              <label class="field">
+                <span>Departure Date</span>
+                <input type="date"
+                  [ngModel]="builderDepartureDate()"
+                  (ngModelChange)="builderDepartureDate.set($event)"
+                  [attr.min]="departureMinDate()" />
+              </label>
+              <label class="field">
+                <span>Departure Time</span>
+                <input type="time"
+                  [ngModel]="builderDepartureTime()"
+                  (ngModelChange)="builderDepartureTime.set($event)"
+                  [attr.min]="builderMinTime()" />
+              </label>
+              <div *ngIf="builderDepartureDisplay()" class="departure-display">
+                <span class="departure-display__label">Departs</span>
+                <strong>{{ builderDepartureDisplay() }}</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- Step 02 — Lane Identity -->
+          <section class="builder-card">
+            <div class="builder-card__step-header">
+              <span class="builder-step-badge">02</span>
+              <div>
+                <h2>Lane Identity</h2>
+                <p>Name the lane and set its operational classification.</p>
+              </div>
+            </div>
+            <div class="form-grid form-grid--3col">
+              <label class="field">
+                <span>Lane Label <span class="field-required">*</span></span>
+                <input type="text" [(ngModel)]="laneDraft.label" placeholder="Lane 7" />
+              </label>
+              <label class="field">
+                <span>Shipment ID</span>
+                <input type="text" [(ngModel)]="laneDraft.shipmentId" placeholder="PLX-903311" />
+              </label>
+              <label class="field">
+                <span>Performance Score</span>
+                <input type="text" [(ngModel)]="laneDraft.score" placeholder="93%" />
+              </label>
+              <label class="field">
+                <span>Priority</span>
+                <select [(ngModel)]="laneDraft.priority">
+                  <option *ngFor="let option of priorityOptions" [ngValue]="option">{{ option }}</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Lane Status</span>
+                <select [(ngModel)]="laneDraft.laneStatus">
+                  <option *ngFor="let option of laneStatusOptions" [ngValue]="option">{{ option }}</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Risk Level</span>
+                <select [(ngModel)]="laneDraft.riskTag">
+                  <option *ngFor="let option of laneRiskOptions" [ngValue]="option">{{ option }}</option>
+                </select>
+              </label>
+            </div>
+          </section>
+
+          <!-- Step 03 — Route Design (optional checkpoints) -->
+          <section class="builder-card">
+            <div class="builder-card__step-header">
+              <span class="builder-step-badge">03</span>
+              <div>
+                <h2>Route Design</h2>
+                <p>Configure transport segments between stops. Checkpoints are optional — a direct Manufacturer → Customer lane is valid.</p>
+              </div>
+            </div>
+
+            <div class="route-builder">
+
+              <!-- Origin node -->
+              <div class="route-builder__node route-builder__node--origin">
+                <span class="route-builder__node-dot"></span>
+                <div class="route-builder__node-body">
+                  <strong>{{ getOriginLabel() || 'Origin' }}</strong>
+                  <span>{{ routeConfig.originSite || 'Manufacturer / Origin Site' }}</span>
+                  <span *ngIf="builderDepartureDisplay()" class="route-time-tag route-time-tag--depart">⬆ Departs {{ builderDepartureDisplay() }}</span>
+                </div>
+              </div>
+
+              <!-- Segments and optional checkpoint nodes -->
+              <ng-container *ngFor="let seg of builderSegments(); let i = index; trackBy: trackByIndex">
+
+                <!-- Transport segment card -->
+                <div class="route-builder__segment">
+                  <div class="route-builder__segment-header">
+                    <span class="route-builder__segment-label">{{ getSegmentFromLabel(i) }} → {{ getSegmentToLabel(i) }}</span>
+                  </div>
+                  <div class="transport-type-picker transport-type-picker--compact">
+                    <button *ngFor="let card of transportTypeCards" type="button"
+                      class="transport-type-card transport-type-card--compact"
+                      [class.transport-type-card--active]="seg.transportMode === card.id"
+                      (click)="updateSegmentMode(i, card.id)">
+                      <ng-container *ngTemplateOutlet="transportIconTpl; context: {iconType: card.icon}"></ng-container>
+                      <span class="transport-type-card__label">{{ card.label }}</span>
+                    </button>
+                  </div>
+                  <div class="form-grid form-grid--4col">
+                    <label class="field">
+                      <span>Carrier</span>
+                      <input type="text"
+                        [value]="seg.carrier"
+                        (input)="updateSegmentField(i, 'carrier', $any($event.target).value)"
+                        placeholder="e.g. DHL Freight" />
+                    </label>
+                    <label class="field">
+                      <span>Lead Time</span>
+                      <input type="text"
+                        [value]="seg.leadTime"
+                        (input)="updateSegmentField(i, 'leadTime', $any($event.target).value)"
+                        placeholder="e.g. 8-10 Hours" />
+                    </label>
+                    <label class="field">
+                      <span>Reliability</span>
+                      <input type="text"
+                        [value]="seg.reliability"
+                        (input)="updateSegmentField(i, 'reliability', $any($event.target).value)"
+                        placeholder="e.g. 97%" />
+                    </label>
+                    <label class="field">
+                      <span>Duration (hours)</span>
+                      <input type="number" step="0.5" min="0"
+                        [value]="seg.durationHrs"
+                        (input)="updateSegmentField(i, 'durationHrs', $any($event.target).value)"
+                        placeholder="e.g. 10" />
+                    </label>
+                  </div>
+                </div>
+                <div *ngIf="builderArrivalTimes()[i]" class="route-arrival-tag">
+                  <span class="route-arrival-tag__icon">⬇</span>
+                  <span class="route-arrival-tag__label">Arrives</span>
+                  <strong class="route-arrival-tag__time">{{ builderArrivalTimes()[i] }}</strong>
+                </div>
+
+                <!-- Checkpoint node (exists between segment i and segment i+1) -->
+                <div *ngIf="i < builderCheckpoints().length" class="route-builder__node route-builder__node--checkpoint">
+                  <span class="route-builder__node-dot route-builder__node-dot--cp"></span>
+                  <div class="route-builder__node-body route-builder__node-body--checkpoint">
+                    <div class="autocomplete-field route-builder__cp-search">
+                      <input type="text"
+                        [value]="builderCheckpoints()[i].query"
+                        (input)="setCheckpointQuery(i, $any($event.target).value)"
+                        (focus)="openAutocomplete('cp-' + i)"
+                        (blur)="closeAutocompleteDelayed()"
+                        placeholder="Search checkpoint city or airport..." />
+                      <div *ngIf="autocompleteKey() === 'cp-' + i && autocompleteSuggestions().length" class="autocomplete-dropdown">
+                        <button *ngFor="let loc of autocompleteSuggestions()" type="button" class="autocomplete-option" (mousedown)="selectCheckpointLoc(i, loc)">
+                          <span class="autocomplete-option__code">{{ loc.code }}</span>
+                          <span>{{ loc.city }}, {{ loc.country }}</span>
+                        </button>
+                      </div>
+                      <div *ngIf="builderCheckpoints()[i].location" class="autocomplete-selected">
+                        <span class="autocomplete-selected__code">{{ builderCheckpoints()[i].location!.code }}</span>
+                        <span>{{ builderCheckpoints()[i].location!.city }}, {{ builderCheckpoints()[i].location!.country }}</span>
+                      </div>
+                    </div>
+                    <label class="field">
+                      <span>Temperature</span>
+                      <select
+                        [value]="builderCheckpoints()[i].temperature"
+                        (change)="updateCheckpointField(i, 'temperature', $any($event.target).value)">
+                        <option *ngFor="let option of temperatureOptions" [ngValue]="option">{{ option }}</option>
+                      </select>
+                    </label>
+                    <label class="field">
+                      <span>Certification</span>
+                      <input type="text"
+                        [value]="builderCheckpoints()[i].certification"
+                        (input)="updateCheckpointField(i, 'certification', $any($event.target).value)"
+                        placeholder="GDP + IATA CEIV" />
+                    </label>
+                    <button type="button" class="checkpoint-remove-btn" (click)="removeBuilderCheckpoint(i)">
+                      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <path d="M6 6l8 8M14 6l-8 8" stroke-linecap="round" />
+                      </svg>
+                      Remove
+                    </button>
+                  </div>
+                </div>
+
+              </ng-container>
+
+              <!-- Destination node -->
+              <div class="route-builder__node route-builder__node--destination">
+                <span class="route-builder__node-dot route-builder__node-dot--dest"></span>
+                <div class="route-builder__node-body">
+                  <strong>{{ getDestLabel() || 'Destination' }}</strong>
+                  <span>{{ routeConfig.destinationSite || 'Customer / Destination Site' }}</span>
+                </div>
+              </div>
+
+            </div>
+
+            <div class="route-builder__footer">
+              <button type="button" class="button button--ghost" (click)="addBuilderCheckpoint()">
+                + Add Checkpoint
+              </button>
+              <p *ngIf="builderCheckpoints().length === 0" class="route-builder__hint">
+                No checkpoints — this will be a direct lane (Origin → Destination).
+              </p>
+              <p *ngIf="builderCheckpoints().length > 0" class="route-builder__hint">
+                {{ builderCheckpoints().length }} checkpoint{{ builderCheckpoints().length === 1 ? '' : 's' }} added.
+              </p>
+            </div>
+          </section>
+
+          <!-- Live route map -->
+          <article class="panel-card builder-map-card">
+            <div class="panel-card__header">
+              <div>
+                <p class="panel-card__eyebrow">Live Route Map</p>
+                <h2>{{ builderOriginLoc() ? (builderOriginLoc()!.city + ' → ' + (builderDestLoc()?.city ?? '…')) : 'Select origin to begin' }}</h2>
+              </div>
+              <div class="builder-map-hint" *ngIf="!builderOriginLoc()">
+                <span>Click a city on the map to set origin, then destination</span>
+              </div>
+              <button *ngIf="builderMapPoints().length" type="button" class="button button--ghost button--sm" (click)="fitMapToBuilderRoute()">Fit Route</button>
+            </div>
+            <div class="map-card__art">
+              <svg #bldrMapSvg
+                [attr.viewBox]="mapViewBoxStr()"
+                class="map-card__svg"
+                (wheel)="onMapWheel($event, bldrMapSvg)"
+                (mousedown)="onMapMouseDown($event)"
+                (mousemove)="onMapMouseMove($event, bldrMapSvg)"
+                (mouseup)="onMapMouseUp()"
+                (mouseleave)="onMapMouseUp()"
+              >
+                <rect x="0" y="0" width="360" height="220" class="map-card__ocean" />
+                <g class="map-card__land-layer">
+                  <path *ngFor="let path of worldLandPaths(); trackBy: trackByIndex" class="map-card__land" [attr.d]="path" />
+                </g>
+                <g class="map-card__country-layer">
+                  <path *ngFor="let path of worldCountryPaths(); trackBy: trackByIndex" class="map-card__country-boundary" [attr.d]="path" />
+                </g>
+                <g class="map-card__hubs-layer map-card__hubs-layer--builder">
+                  <g *ngFor="let hub of mapVisibleHubs()"
+                     class="map-card__hub"
+                     [class.map-card__hub--selected]="builderMapPoints().some(p => p.code === hub.code)"
+                     (click)="onMapCityClick(hub, $event)"
+                  >
+                    <circle [attr.cx]="hub.px" [attr.cy]="hub.py" [attr.r]="mapHubR()" />
+                    <text [attr.x]="hub.px" [attr.y]="mapHubTextY(hub.py)" [attr.font-size]="mapLabelSize()">{{ hub.city }}</text>
+                  </g>
+                </g>
+                <path *ngIf="builderMapPath()" class="map-card__route map-card__route--builder" [attr.d]="builderMapPath()" [style.stroke-width]="mapStrokeW()" />
+                <g *ngFor="let point of builderMapPoints()"
+                   class="map-card__marker"
+                   [class.map-card__marker--origin]="point.kind === 'start'"
+                   [class.map-card__marker--destination]="point.kind === 'destination'"
+                >
+                  <circle [attr.cx]="point.x" [attr.cy]="point.y" [attr.r]="mapMarkerR()" />
+                  <text [attr.x]="point.x" [attr.y]="mapMarkerTextY(point.y)" [attr.font-size]="mapLabelSize()">{{ point.label }}</text>
+                </g>
+              </svg>
+              <div class="map-controls" aria-hidden="true">
+                <button type="button" class="map-ctrl-btn" (click)="onMapZoomIn()">+</button>
+                <button type="button" class="map-ctrl-btn" (click)="onMapZoomOut()">−</button>
+                <button type="button" class="map-ctrl-btn map-ctrl-btn--fit" (click)="fitMapToBuilderRoute()">⊙</button>
+              </div>
+            </div>
+          </article>
+
+          <!-- Step 04 — Performance & Summary -->
+          <section class="builder-card">
+            <div class="builder-card__step-header">
+              <span class="builder-step-badge">04</span>
+              <div>
+                <h2>Performance &amp; Summary</h2>
+                <p>Set transit targets, cost expectations, and describe the route purpose.</p>
+              </div>
+            </div>
+            <div class="form-grid form-grid--4col">
+              <label class="field">
+                <span>Duration Target</span>
+                <input type="text" [(ngModel)]="laneDraft.duration" placeholder="31.5 Hours" />
+              </label>
+            </div>
+            <label class="field" style="margin-top: 16px;">
+              <span>Lane Summary</span>
+              <textarea rows="3" [(ngModel)]="laneDraft.summary" placeholder="Describe the route purpose and operating posture for this lane..."></textarea>
+            </label>
+          </section>
+
+          <!-- Create footer -->
+          <div class="builder-footer">
+            <p><span class="field-required">*</span> Required: Lane Label, Origin, Destination. Checkpoints are optional — a direct lane is valid.</p>
+            <div class="builder-footer__actions">
+              <button type="button" class="button button--ghost" (click)="navigateToSection('all-lanes')">
+                View All Lanes
+              </button>
+              <button type="button" class="button button--primary" (click)="createLane()">
+                {{ builderMode() === 'add-to-group' ? 'Add Route to Lane' : 'Create Lane' }}
+              </button>
+            </div>
+          </div>
+
+          </ng-container><!-- /builderMode !== null -->
+
+        </ng-container>
+
+        <!-- ═══════════════════════════════════════════════════════════
+             LANE EDITOR — Edit existing lanes
+        ════════════════════════════════════════════════════════════ -->
+        <ng-container *ngSwitchCase="'lane-editor'">
+
+          <!-- Page header -->
+          <div class="page-header">
+            <div>
+              <h1>Lane Editor</h1>
+              <p>Select a lane, update its properties, and manage route checkpoints.</p>
+            </div>
+          </div>
+
+          <!-- STEP 01 — Select lane -->
+          <section class="builder-card">
+            <div class="builder-card__step-header">
+              <span class="builder-step-badge">01</span>
+              <div>
+                <h2>Select Lane</h2>
+                <p>Choose the lane you want to edit.</p>
+              </div>
+            </div>
+            <label class="field editor-lane-select-field">
+              <span>Lane</span>
+              <select [ngModel]="activeLaneId()" (ngModelChange)="selectLaneForEditing($event)">
+                <option *ngFor="let lane of laneVariants()" [ngValue]="lane.id">
+                  {{ lane.label }}{{ lane.isCustom ? ' (Custom)' : '' }}
+                </option>
+              </select>
+            </label>
+            <!-- Selected lane summary -->
+            <div class="editor-lane-summary">
+              <div class="editor-lane-summary__stat">
+                <span>Route</span>
+                <strong>{{ activeLane().title }}</strong>
+              </div>
+              <div class="editor-lane-summary__stat">
+                <span>Score</span>
+                <strong>{{ activeLane().score }}</strong>
+              </div>
+              <div class="editor-lane-summary__stat">
+                <span>Duration</span>
+                <strong>{{ activeLane().duration }}</strong>
+              </div>
+              <div class="editor-lane-summary__stat">
+                <span>Status</span>
+                <strong>{{ activeLane().laneStatus ?? 'Active' }}</strong>
+              </div>
+              <div class="editor-lane-summary__stat">
+                <span>Stops</span>
+                <strong>{{ activeLaneStops().length }}</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- STEP 02 — Lane properties -->
+          <section class="builder-card">
+            <div class="builder-card__step-header">
+              <span class="builder-step-badge">02</span>
+              <div>
+                <h2>Lane Properties</h2>
+                <p>Edit the lane label, priority, status, and description.</p>
+              </div>
+            </div>
+            <div class="form-grid form-grid--3col">
+              <label class="field">
+                <span>Lane Label</span>
+                <input type="text" [(ngModel)]="editorProps.label" placeholder="Lane label" />
+              </label>
+              <label class="field">
+                <span>Priority</span>
+                <select [(ngModel)]="editorProps.priority">
+                  <option *ngFor="let option of priorityOptions" [ngValue]="option">{{ option }}</option>
+                </select>
+              </label>
+              <label class="field">
+                <span>Lane Status</span>
+                <select [(ngModel)]="editorProps.laneStatus">
+                  <option *ngFor="let option of laneStatusOptions" [ngValue]="option">{{ option }}</option>
+                </select>
+              </label>
+              <label class="field field--full">
+                <span>Summary</span>
+                <textarea rows="2" [(ngModel)]="editorProps.summary" placeholder="Lane description..."></textarea>
+              </label>
+            </div>
+            <div class="departure-row">
+              <label class="field">
+                <span>Departure Date</span>
+                <input type="date"
+                  [ngModel]="editorDepartureDate()"
+                  (ngModelChange)="editorDepartureDate.set($event)"
+                  [attr.min]="departureMinDate()" />
+              </label>
+              <label class="field">
+                <span>Departure Time</span>
+                <input type="time"
+                  [ngModel]="editorDepartureTime()"
+                  (ngModelChange)="editorDepartureTime.set($event)"
+                  [attr.min]="editorMinTime()" />
+              </label>
+            </div>
+            <div class="editor-save-row">
+              <button type="button" class="button button--primary" (click)="saveEditorProps()">Save Properties</button>
+            </div>
+          </section>
+
+          <!-- STEP 03 — Route checkpoints -->
+          <section class="builder-card">
+            <div class="builder-card__step-header">
+              <span class="builder-step-badge">03</span>
+              <div>
+                <h2>Route Checkpoints</h2>
+                <p>Add, edit, or remove stops. Set transport mode, carrier, lead time, reliability, and risk per stop.</p>
+              </div>
+            </div>
+
+            <!-- Origin → Destination endpoints -->
+            <div class="editor-route-endpoints">
+              <div class="editor-route-endpoint">
+                <span class="editor-route-endpoint__role">Origin</span>
+                <span class="editor-route-endpoint__value">{{ activeLaneStops()[0]?.location || '—' }}</span>
+              </div>
+              <div class="editor-route-endpoints__arrow" aria-hidden="true">→</div>
+              <div class="editor-route-endpoint">
+                <span class="editor-route-endpoint__role">Destination</span>
+                <span class="editor-route-endpoint__value">{{ activeLaneStops()[activeLaneStops().length - 1]?.location || '—' }}</span>
+              </div>
+              <div class="editor-route-endpoints__count">{{ activeLaneStops().length }} stop{{ activeLaneStops().length !== 1 ? 's' : '' }}</div>
+            </div>
+
+            <!-- Stop add/edit form -->
+            <div *ngIf="stopFormOpen()" class="inline-form">
+              <div class="inline-form__header">
+                <h3>{{ editingStopId() !== null ? 'Edit Stop' : 'Add New Stop' }}</h3>
+                <button type="button" class="text-link" (click)="cancelStopForm()">Cancel</button>
+              </div>
+              <div class="form-grid form-grid--3col">
+                <label class="field">
+                  <span>Stop Code</span>
+                  <input type="text" [(ngModel)]="stopDraft.code" placeholder="e.g. FRA-HUB" />
+                </label>
+                <label class="field">
+                  <span>Stop Name</span>
+                  <input type="text" [(ngModel)]="stopDraft.name" placeholder="e.g. Frankfurt Airport" />
+                </label>
+                <label class="field">
+                  <span>Location</span>
+                  <input type="text" [(ngModel)]="stopDraft.location" placeholder="e.g. Frankfurt, Germany" />
+                </label>
+                <label class="field">
+                  <span>Transport Mode</span>
+                  <select [(ngModel)]="stopDraft.type">
+                    <option *ngFor="let option of transportModeOptions" [ngValue]="option">{{ option }}</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Carrier / Operator</span>
+                  <input type="text" [(ngModel)]="stopDraft.facility" placeholder="e.g. Lufthansa Cargo" />
+                </label>
+                <label class="field">
+                  <span>Lead Time</span>
+                  <input type="text" [(ngModel)]="stopDraft.leadTime" placeholder="e.g. 10-12 Hours" />
+                </label>
+                <label class="field">
+                  <span>Reliability</span>
+                  <input type="text" [(ngModel)]="stopDraft.reliability" placeholder="e.g. 96%" />
+                </label>
+                <label class="field">
+                  <span>Risk Level</span>
+                  <select [(ngModel)]="stopDraft.riskTag">
+                    <option *ngFor="let option of laneRiskOptions" [ngValue]="option">{{ option }}</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Temperature</span>
+                  <select [(ngModel)]="stopDraft.temperature">
+                    <option *ngFor="let option of temperatureOptions" [ngValue]="option">{{ option }}</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Compliance / Cert</span>
+                  <input type="text" [(ngModel)]="stopDraft.complianceStatus" placeholder="e.g. GDP + IATA CEIV" />
+                </label>
+                <label class="field field--wide">
+                  <span>Stop Summary</span>
+                  <textarea rows="2" [(ngModel)]="stopDraft.summary" placeholder="Describe this checkpoint's role in the lane."></textarea>
+                </label>
+                <label class="field field--wide">
+                  <span>Plan Notes (one per line: Label: Detail)</span>
+                  <textarea rows="3" [(ngModel)]="stopDraft.planNotes" placeholder="Plan A - Air Freight: Company: DHL   Mode: Cold Chain   Certification: GDP"></textarea>
+                </label>
+              </div>
+              <div class="form-footer">
+                <button type="button" class="button button--primary" (click)="saveStop()">
+                  {{ editingStopId() !== null ? 'Save Changes' : 'Add Stop' }}
+                </button>
+              </div>
+            </div>
+
+            <div *ngIf="!stopFormOpen()" class="section-action-row">
+              <button type="button" class="button button--ghost" (click)="beginAddStop()">+ Add Checkpoint</button>
+            </div>
+          </section>
+
+          <!-- Timeline -->
+          <section class="timeline-stack">
+            <div class="timeline-stack__line" aria-hidden="true"></div>
+
+            <ng-container *ngFor="let stop of filteredLaneStops(); let i = index; trackBy: trackById">
+
+              <div *ngIf="i > 0" class="transport-connector transport-connector--builder">
+                <div class="transport-connector__card">
+                  <ng-container *ngTemplateOutlet="transportIconTpl; context: {iconType: getTransportModeIconType(getBuilderStopAtIndex(i - 1)?.type ?? '')}"></ng-container>
+                  <div class="transport-connector__info">
+                    <span class="transport-connector__carrier">{{ getTransportCarrierFromStop(getBuilderStopAtIndex(i - 1)) }}</span>
+                    <span class="transport-connector__mode">{{ getTransportModeLabel(getBuilderStopAtIndex(i - 1)?.type ?? '') }}</span>
+                    <span class="transport-connector__time">{{ getBuilderStopAtIndex(i - 1)?.leadTime }}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="timeline-item">
+                <article
+                  class="timeline-card"
+                  [class.timeline-card--focus]="highlightedOverviewStopId() === stop.id"
+                  [class.timeline-card--alert]="stop.riskTone !== 'positive'"
+                >
+                  <div class="timeline-card__header">
+                    <div class="timeline-card__title-block">
+                      <span class="timeline-card__icon">{{ stop.code.slice(0, 2) }}</span>
+                      <div>
+                        <h2>{{ stop.name }}</h2>
+                        <p>{{ stop.location }}</p>
+                      </div>
+                    </div>
+                    <div class="timeline-card__header-right">
+                      <span
+                        class="status-chip"
+                        [class.status-chip--warning]="stop.riskTone === 'warning'"
+                        [class.status-chip--danger]="stop.riskTone === 'negative'"
+                      >{{ stop.riskTag }}</span>
+                      <div class="card-actions">
+                        <button type="button" class="table-action-btn" (click)="editStop(stop)">Edit</button>
+                        <button type="button" class="table-action-btn table-action-btn--danger" (click)="deleteStop(stop.id)">Delete</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="timeline-card__details">
+                    <div><span>Mode</span><strong>{{ stop.type }}</strong></div>
+                    <div><span>Temp</span><strong>{{ stop.temperature }}</strong></div>
+                    <div><span>Certification</span><strong>{{ stop.complianceStatus }}</strong></div>
+                    <div><span>Lead Time</span><strong>{{ stop.leadTime }}</strong></div>
+                    <div *ngIf="editorArrivalTimes()[i]">
+                      <span>{{ i === 0 ? 'Departure' : 'Arrival' }}</span>
+                      <strong class="arrival-time-value">{{ editorArrivalTimes()[i] }}</strong>
+                    </div>
+                  </div>
+                  <div class="timeline-card__company">
+                    <span>Company</span>
+                    <strong>{{ stop.facility }}</strong>
+                  </div>
+                  <p class="timeline-card__summary">{{ stop.summary }}</p>
+                  <div *ngIf="stop.alertNote" class="alert-banner">{{ stop.alertNote }}</div>
+                </article>
+
+                <div class="timeline-item__plans">
+                  <div class="timeline-card__plan-row">
+                    <span class="plan-badge">Plan A</span>
+                    <button type="button" class="text-link" (click)="togglePlan(stop.id)">
+                      {{ getPlanToggleLabel(stop) }}
+                    </button>
+                  </div>
+                  <div *ngIf="isPlanExpanded(stop.id)" class="alternative-list">
+                    <article *ngFor="let item of stop.planItems" class="alternative-card">
+                      <div class="alternative-card__body">
+                        <div class="alternative-card__title-row">
+                          <span class="alternative-card__icon" aria-hidden="true"></span>
+                          <h3>{{ item.label }}</h3>
+                        </div>
+                        <div class="alternative-card__details-grid">
+                          <div><span>Company</span><strong>{{ getPlanItemCompany(item) }}</strong></div>
+                          <div><span>Mode</span><strong>{{ getPlanItemMode(item) }}</strong></div>
+                          <div><span>Certification</span><strong>{{ getPlanItemCertification(item) }}</strong></div>
+                        </div>
+                      </div>
+                      <span
+                        class="status-chip"
+                        [class.status-chip--warning]="item.tone === 'warning'"
+                        [class.status-chip--danger]="item.tone === 'negative'"
+                      >{{ item.status }}</span>
+                    </article>
+                  </div>
+                </div>
+              </div>
+            </ng-container>
+          </section>
+
+          <!-- Map + Schedule -->
+          <section id="lane-editor-map-section" class="bottom-grid">
+            <article class="panel-card map-card">
+              <div class="panel-card__header">
+                <div>
+                  <p class="panel-card__eyebrow">Supply Chain Map</p>
+                  <h2>{{ activeLane().title }}</h2>
+                </div>
+                <span class="status-chip" [class.status-chip--warning]="activeLane().tone === 'warning'">
+                  {{ currentShipmentId() }}
+                </span>
+              </div>
+              <div class="map-card__art">
+                <svg #edMapSvg
+                  [attr.viewBox]="mapViewBoxStr()"
+                  class="map-card__svg"
+                  (wheel)="onMapWheel($event, edMapSvg)"
+                  (mousedown)="onMapMouseDown($event)"
+                  (mousemove)="onMapMouseMove($event, edMapSvg)"
+                  (mouseup)="onMapMouseUp()"
+                  (mouseleave)="onMapMouseUp()"
+                >
+                  <rect x="0" y="0" width="360" height="220" class="map-card__ocean" />
+                  <g class="map-card__land-layer">
+                    <path *ngFor="let path of worldLandPaths(); trackBy: trackByIndex" class="map-card__land" [attr.d]="path" />
+                  </g>
+                  <g class="map-card__country-layer">
+                    <path *ngFor="let path of worldCountryPaths(); trackBy: trackByIndex" class="map-card__country-boundary" [attr.d]="path" />
+                  </g>
+                  <g class="map-card__hubs-layer">
+                    <g *ngFor="let hub of mapVisibleHubs()"
+                       class="map-card__hub"
+                       [class.map-card__hub--route-stop]="routeMapPoints().some(p => p.code === hub.code)"
+                       (click)="onMapCityClick(hub, $event)"
+                    >
+                      <circle [attr.cx]="hub.px" [attr.cy]="hub.py" [attr.r]="mapHubR()" />
+                      <text [attr.x]="hub.px" [attr.y]="mapHubTextY(hub.py)" [attr.font-size]="mapLabelSize()">{{ hub.city }}</text>
+                    </g>
+                  </g>
+                  <path class="map-card__route" [attr.d]="routeMapPath()" [style.stroke-width]="mapStrokeW()" />
+                  <g
+                    *ngFor="let point of routeMapPoints()"
+                    class="map-card__marker"
+                    [class.map-card__marker--origin]="point.kind === 'start'"
+                    [class.map-card__marker--destination]="point.kind === 'destination'"
+                    [class.map-card__marker--warning]="point.tone === 'warning'"
+                    [class.map-card__marker--danger]="point.tone === 'negative'"
+                    [class.map-card__marker--active]="point.isActive"
+                    (click)="selectStop(point.stopId)"
+                  >
+                    <circle [attr.cx]="point.x" [attr.cy]="point.y" [attr.r]="mapMarkerR()" />
+                    <text [attr.x]="point.x" [attr.y]="mapMarkerTextY(point.y)" [attr.font-size]="mapLabelSize()">{{ point.code }}</text>
+                  </g>
+                </svg>
+                <div class="map-controls" aria-hidden="true">
+                  <button type="button" class="map-ctrl-btn" (click)="onMapZoomIn()" title="Zoom in">+</button>
+                  <button type="button" class="map-ctrl-btn" (click)="onMapZoomOut()" title="Zoom out">−</button>
+                  <button type="button" class="map-ctrl-btn map-ctrl-btn--fit" (click)="fitMapToRoute()" title="Fit route">⊙</button>
+                </div>
+              </div>
+              <div class="map-card__legend">
+                <button
+                  *ngFor="let point of routeMapPoints()"
+                  type="button"
+                  class="map-card__legend-item"
+                  [class.map-card__legend-item--active]="point.isActive"
+                  (click)="selectStop(point.stopId)"
+                >
+                  <span
+                    class="map-card__legend-dot"
+                    [class.map-card__legend-dot--warning]="point.tone === 'warning'"
+                    [class.map-card__legend-dot--danger]="point.tone === 'negative'"
+                  ></span>
+                  <div>
+                    <strong>{{ point.code }}</strong>
+                    <span>{{ point.location }}</span>
+                  </div>
+                </button>
+              </div>
+            </article>
+
+            <article class="panel-card schedule-card">
+              <div class="panel-card__header">
+                <div>
+                  <p class="panel-card__eyebrow">Transit Schedule</p>
+                  <h2>{{ currentShipmentId() }}</h2>
+                </div>
+              </div>
+              <div class="schedule-list">
+                <article *ngFor="let entry of scheduleEntries()" class="schedule-row">
+                  <span
+                    class="schedule-row__dot"
+                    [class.schedule-row__dot--warning]="entry.tone === 'warning'"
+                    [class.schedule-row__dot--danger]="entry.tone === 'negative'"
+                  ></span>
+                  <div class="schedule-row__body">
+                    <h3>{{ entry.name }}</h3>
+                    <p>{{ entry.detail }}</p>
+                  </div>
+                  <div class="schedule-row__meta">
+                    <strong>{{ entry.timestamp }}</strong>
+                    <span>{{ entry.status }}</span>
+                  </div>
+                </article>
+              </div>
+            </article>
+          </section>
+
+        </ng-container>
+
+        <!-- ═══════════════════════════════════════════════════════════
+             ALL LANES — Horizontal card directory
+        ════════════════════════════════════════════════════════════ -->
+        <ng-container *ngSwitchCase="'all-lanes'">
+
+          <div class="lanes-toolbar">
+            <div class="lanes-toolbar__stats">
+              <div class="stat-pill">
+                <span>Total Lanes</span>
+                <strong>{{ laneVariants().length }}</strong>
+              </div>
+              <div class="stat-pill">
+                <span>Custom</span>
+                <strong>{{ customLaneCount() }}</strong>
+              </div>
+              <div class="stat-pill" [class.stat-pill--warning]="laneDirectoryMetrics()[2].tone !== 'positive'">
+                <span>Needs Attention</span>
+                <strong>{{ laneDirectoryMetrics()[2].value }}</strong>
+              </div>
+              <div class="stat-pill stat-pill--accent">
+                <span>Active Lane</span>
+                <strong>{{ activeLane().label }}</strong>
+              </div>
+            </div>
+            <button type="button" class="button button--primary" (click)="navigateToSection('lane-builder')">
+              + New Lane
+            </button>
+          </div>
+
+          <div class="lane-group-list">
+
+            <!-- Built-in lane groups -->
+            <article
+              *ngFor="let entry of laneGroupsWithRoutes()"
+              class="lane-group-card"
+              [class.lane-group-card--warning]="entry.groupStatus === 'warning'"
+              [class.lane-group-card--danger]="entry.groupStatus === 'disrupted'"
+            >
+              <div class="lane-group-card__header">
+                <div class="lane-group-card__title-area">
+                  <div class="lane-group-card__badges">
+                    <span
+                      class="group-status-chip"
+                      [class.group-status-chip--healthy]="entry.groupStatus === 'healthy'"
+                      [class.group-status-chip--warning]="entry.groupStatus === 'warning'"
+                      [class.group-status-chip--danger]="entry.groupStatus === 'disrupted'"
+                    >{{ entry.groupStatus === 'healthy' ? 'Healthy' : entry.groupStatus === 'warning' ? 'Warning' : 'Disrupted' }}</span>
+                    <span *ngFor="let tag of entry.group.tags" class="lane-tag">{{ tag }}</span>
+                  </div>
+                  <h3 class="lane-group-card__name">{{ entry.group.label }}</h3>
+                  <p class="lane-group-card__route-path">{{ entry.group.origin }} → {{ entry.group.destination }}</p>
+                  <p class="lane-group-card__description">{{ entry.group.description }}</p>
+                </div>
+                <div class="lane-group-card__summary-meta">
+                  <span class="lane-group-card__count">{{ entry.alternatives.length + 1 }} routes</span>
+                  <button
+                    type="button"
+                    class="button button--primary button--sm"
+                    (click)="openLaneGroup(entry.group.id)"
+                  >Open Group</button>
+                </div>
+              </div>
+
+              <!-- Fallback alert when primary is unhealthy -->
+              <div *ngIf="entry.recommended" class="lane-group-card__fallback-alert">
+                <span class="fallback-alert__icon">↑</span>
+                <div class="fallback-alert__body">
+                  <strong>Recommended Fallback</strong>
+                  <span>{{ entry.recommended.label }} — {{ entry.recommended.duration }}</span>
+                </div>
+                <button type="button" class="button button--ghost button--sm" (click)="openLaneOverview(entry.recommended.id)">
+                  Load Route
+                </button>
+              </div>
+
+              <!-- Route row list -->
+              <div class="lane-group-card__routes">
+                <!-- Primary route row -->
+                <button
+                  type="button"
+                  class="lane-group-card__route-row"
+                  [class.lane-group-card__route-row--active]="activeLaneId() === entry.primary.id"
+                  [class.lane-group-card__route-row--warning]="entry.primary.tone === 'warning'"
+                  [class.lane-group-card__route-row--danger]="entry.primary.tone === 'negative'"
+                  (click)="openLaneOverview(entry.primary.id)"
+                >
+                  <div class="lane-group-card__route-left">
+                    <span class="route-role-badge route-role-badge--primary">Primary</span>
+                    <span class="lane-group-card__route-label">{{ entry.primary.label }}</span>
+                    <span class="lane-group-card__route-title">{{ entry.primary.title }}</span>
+                  </div>
+                  <div class="lane-group-card__route-metrics">
+                    <span>{{ entry.primary.duration }}</span>
+                    <span>{{ entry.primary.score }}</span>
+                    <span>{{ getOnTimeForRoute(entry.primary.id) }} on-time</span>
+                  </div>
+                </button>
+
+                <!-- Alternative route rows -->
+                <button
+                  *ngFor="let alt of entry.alternatives; let i = index"
+                  type="button"
+                  class="lane-group-card__route-row lane-group-card__route-row--alt"
+                  [class.lane-group-card__route-row--active]="activeLaneId() === alt.id"
+                  [class.lane-group-card__route-row--warning]="alt.tone === 'warning'"
+                  [class.lane-group-card__route-row--recommended]="entry.recommended?.id === alt.id && entry.groupStatus !== 'healthy'"
+                  (click)="openLaneOverview(alt.id)"
+                >
+                  <div class="lane-group-card__route-left">
+                    <span class="route-role-badge">{{ getAlternativeRoleLabel(i) }}</span>
+                    <span *ngIf="entry.recommended?.id === alt.id && entry.groupStatus !== 'healthy'" class="recommended-badge">↑ Recommended</span>
+                    <span class="lane-group-card__route-label">{{ alt.label }}</span>
+                    <span class="lane-group-card__route-title">{{ alt.title }}</span>
+                  </div>
+                  <div class="lane-group-card__route-metrics">
+                    <span>{{ alt.duration }}</span>
+                    <span>{{ alt.score }}</span>
+                    <span>{{ getOnTimeForRoute(alt.id) }} on-time</span>
+                  </div>
+                </button>
+              </div>
+            </article>
+
+            <!-- Custom lane groups -->
+            <article
+              *ngFor="let entry of customLaneAsGroups()"
+              class="lane-group-card lane-group-card--custom"
+              [class.lane-group-card--warning]="entry.groupStatus === 'warning'"
+              [class.lane-group-card--danger]="entry.groupStatus === 'disrupted'"
+            >
+              <div class="lane-group-card__header">
+                <div class="lane-group-card__title-area">
+                  <div class="lane-group-card__badges">
+                    <span
+                      class="group-status-chip"
+                      [class.group-status-chip--healthy]="entry.groupStatus === 'healthy'"
+                      [class.group-status-chip--warning]="entry.groupStatus === 'warning'"
+                      [class.group-status-chip--danger]="entry.groupStatus === 'disrupted'"
+                    >{{ entry.groupStatus === 'healthy' ? 'Healthy' : entry.groupStatus === 'warning' ? 'Warning' : 'Disrupted' }}</span>
+                    <span class="lane-tag lane-tag--custom">Custom</span>
+                  </div>
+                  <h3 class="lane-group-card__name">{{ entry.group.label }}</h3>
+                  <p class="lane-group-card__route-path">{{ entry.group.origin }} → {{ entry.group.destination }}</p>
+                </div>
+                <div class="lane-group-card__summary-meta">
+                  <button
+                    type="button"
+                    class="button button--ghost button--sm"
+                    (click)="openLaneGroup(entry.group.id)"
+                  >View Lane</button>
+                  <button
+                    type="button"
+                    class="button--danger-ghost button--sm"
+                    (click)="deleteCustomLane(entry.primary.id)"
+                  >Remove</button>
+                </div>
+              </div>
+
+              <div class="lane-group-card__routes">
+                <button
+                  type="button"
+                  class="lane-group-card__route-row"
+                  [class.lane-group-card__route-row--active]="activeLaneId() === entry.primary.id"
+                  (click)="openLaneOverview(entry.primary.id)"
+                >
+                  <div class="lane-group-card__route-left">
+                    <span class="route-role-badge route-role-badge--primary">Primary</span>
+                    <span class="lane-group-card__route-label">{{ entry.primary.label }}</span>
+                    <span class="lane-group-card__route-title">{{ entry.primary.title }}</span>
+                  </div>
+                  <div class="lane-group-card__route-metrics">
+                    <span>{{ entry.primary.duration }}</span>
+                    <span>{{ entry.primary.score }}</span>
+                  </div>
+                </button>
+              </div>
+            </article>
+
+            <p *ngIf="laneGroupsWithRoutes().length === 0 && customLaneAsGroups().length === 0" class="empty-state-text">
+              No lane groups configured. Use Lane Builder to create a new route.
+            </p>
+          </div>
+        </ng-container>
+
+        <!-- ═══════════════════════════════════════════════════════════
+             ANALYSIS — Enhanced dashboard
+        ════════════════════════════════════════════════════════════ -->
+        <ng-container *ngSwitchCase="'analysis'">
+
+          <!-- KPI Grid -->
+          <section class="kpi-grid">
+            <article
+              *ngFor="let metric of analysisKpis()"
+              class="kpi-card"
+              [class.kpi-card--warning]="metric.tone === 'warning'"
+              [class.kpi-card--danger]="metric.tone === 'negative'"
+              [class.kpi-card--positive]="metric.tone === 'positive'"
+            >
+              <p class="kpi-card__label">{{ metric.label }}</p>
+              <h2 class="kpi-card__value">{{ metric.value }}</h2>
+              <span class="kpi-card__detail">{{ metric.detail }}</span>
+            </article>
+          </section>
+
+          <!-- Lane-specific analysis header -->
+          <div class="analysis-lane-header" *ngIf="analysisActiveLane() as lane; else allLanesBanner">
+            <div class="analysis-lane-header__info">
+              <p class="panel-card__eyebrow">Analyzing Lane</p>
+              <h3>{{ lane.label }} — {{ lane.title }}</h3>
+              <p class="analysis-lane-header__summary">{{ lane.summary }}</p>
+            </div>
+            <div class="analysis-lane-header__health">
+              <div
+                class="lane-health-score"
+                [class.lane-health-score--good]="getLaneHealthTone() === 'positive'"
+                [class.lane-health-score--warn]="getLaneHealthTone() === 'warning'"
+                [class.lane-health-score--danger]="getLaneHealthTone() === 'negative'"
+              >
+                <span class="lane-health-score__num">{{ laneHealthScore() }}</span>
+                <span class="lane-health-score__label">Health Score</span>
+              </div>
+              <div class="lane-health-score__tag">{{ getLaneHealthLabel() }}</div>
+              <div class="lane-health-score__why" *ngIf="getWhyRecommended(lane)">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7v4M8 5.5v.5"/></svg>
+                {{ getWhyRecommended(lane) }}
+              </div>
+            </div>
+          </div>
+          <ng-template #allLanesBanner>
+            <div class="analysis-all-banner">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 3h14v14H3z"/><path d="M7 7h6M7 10h6M7 13h4"/></svg>
+              <span>Showing <strong>network-wide</strong> risk profile across all {{ laneVariants().length }} lanes. Select a specific lane for detailed analysis.</span>
+            </div>
+          </ng-template>
+
+          <!-- Filter bar -->
+          <div class="analysis-filters">
+            <div class="chart-toggle">
+              <button
+                type="button"
+                class="chart-toggle__button"
+                [class.chart-toggle__button--active]="isAnalysisRange('30d')"
+                (click)="setAnalysisRange('30d')"
+              >30 Days</button>
+              <button
+                type="button"
+                class="chart-toggle__button"
+                [class.chart-toggle__button--active]="isAnalysisRange('90d')"
+                (click)="setAnalysisRange('90d')"
+              >90 Days</button>
+              <button
+                type="button"
+                class="chart-toggle__button"
+                [class.chart-toggle__button--active]="isAnalysisRange('1y')"
+                (click)="setAnalysisRange('1y')"
+              >1 Year</button>
+            </div>
+
+            <select class="filter-select" [ngModel]="analysisLaneFilter()" (ngModelChange)="setAnalysisLaneFilter($event)">
+              <option value="all">All Lanes</option>
+              <option *ngFor="let lane of laneVariants()" [value]="lane.id">{{ lane.label }} — {{ lane.title }}</option>
+            </select>
+          </div>
+
+          <!-- Auto Risk Breakdown (shown when a specific lane is selected) -->
+          <section *ngIf="activeLaneRiskProfile() as prof" class="risk-breakdown-card">
+            <div class="risk-breakdown-card__header">
+              <div class="risk-breakdown-card__title-block">
+                <span class="risk-class-chip"
+                  [class.risk-class-chip--low]="prof.riskClass === 'Low Risk'"
+                  [class.risk-class-chip--medium]="prof.riskClass === 'Medium Risk'"
+                  [class.risk-class-chip--high]="prof.riskClass === 'High Risk'"
+                  [class.risk-class-chip--critical]="prof.riskClass === 'Critical Risk'"
+                >{{ prof.riskClass }}</span>
+                <span class="risk-breakdown-card__score">Risk Score <strong>{{ prof.riskScore.toFixed(1) }}</strong> / 10</span>
+              </div>
+              <span class="risk-breakdown-card__reliability">Avg. Reliability <strong>{{ prof.avgReliability }}%</strong> · <strong>{{ prof.backupCount }}</strong> backup route{{ prof.backupCount !== 1 ? 's' : '' }}</span>
+            </div>
+            <div class="risk-breakdown-card__factors">
+              <div class="risk-factor">
+                <span class="risk-factor__label">Transport Mode</span>
+                <div class="risk-factor__bar-wrap">
+                  <div class="risk-factor__bar" [style.width.%]="prof.modeRisk / 10 * 100"
+                    [class.risk-factor__bar--low]="prof.modeRisk <= 3"
+                    [class.risk-factor__bar--med]="prof.modeRisk > 3 && prof.modeRisk <= 6"
+                    [class.risk-factor__bar--high]="prof.modeRisk > 6"></div>
+                </div>
+                <span class="risk-factor__val">{{ prof.modeRisk.toFixed(1) }}</span>
+              </div>
+              <div class="risk-factor">
+                <span class="risk-factor__label">Checkpoint Complexity</span>
+                <div class="risk-factor__bar-wrap">
+                  <div class="risk-factor__bar" [style.width.%]="prof.complexityRisk / 3 * 100"
+                    [class.risk-factor__bar--low]="prof.complexityRisk <= 1"
+                    [class.risk-factor__bar--med]="prof.complexityRisk === 2"
+                    [class.risk-factor__bar--high]="prof.complexityRisk >= 3"></div>
+                </div>
+                <span class="risk-factor__val">+{{ prof.complexityRisk.toFixed(1) }}</span>
+              </div>
+              <div class="risk-factor">
+                <span class="risk-factor__label">Carrier Reliability</span>
+                <div class="risk-factor__bar-wrap">
+                  <div class="risk-factor__bar" [style.width.%]="prof.reliabilityRisk / 5 * 100"
+                    [class.risk-factor__bar--low]="prof.reliabilityRisk <= 1"
+                    [class.risk-factor__bar--med]="prof.reliabilityRisk > 1 && prof.reliabilityRisk <= 3"
+                    [class.risk-factor__bar--high]="prof.reliabilityRisk > 3"></div>
+                </div>
+                <span class="risk-factor__val">+{{ prof.reliabilityRisk.toFixed(1) }}</span>
+              </div>
+              <div class="risk-factor">
+                <span class="risk-factor__label">Route Length</span>
+                <div class="risk-factor__bar-wrap">
+                  <div class="risk-factor__bar" [style.width.%]="prof.lengthRisk / 2.5 * 100"
+                    [class.risk-factor__bar--low]="prof.lengthRisk <= 0.8"
+                    [class.risk-factor__bar--med]="prof.lengthRisk > 0.8 && prof.lengthRisk <= 1.8"
+                    [class.risk-factor__bar--high]="prof.lengthRisk > 1.8"></div>
+                </div>
+                <span class="risk-factor__val">+{{ prof.lengthRisk.toFixed(1) }}</span>
+              </div>
+              <div class="risk-factor">
+                <span class="risk-factor__label">Backup Availability</span>
+                <div class="risk-factor__bar-wrap">
+                  <div class="risk-factor__bar risk-factor__bar--benefit" [style.width.%]="absVal(prof.backupFactor) / 1.5 * 100"></div>
+                </div>
+                <span class="risk-factor__val" [class.risk-factor__val--benefit]="prof.backupFactor < 0">{{ prof.backupFactor > 0 ? '+' : '' }}{{ prof.backupFactor.toFixed(1) }}</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Chart row -->
+          <section class="analysis-chart-grid">
+            <article class="panel-card chart-panel">
+              <div class="panel-card__header">
+                <div>
+                  <p class="panel-card__eyebrow">Risk Score Over Time (1–10 Scale)</p>
+                  <h2>{{ analysisRange() === '30d' ? 'Monthly risk profile' : analysisRange() === '90d' ? 'Quarterly risk profile' : 'Annual risk trajectory' }}</h2>
+                </div>
+                <span class="analysis-period-badge">{{ analysisRange() === '30d' ? 'Last 30 days' : analysisRange() === '90d' ? 'Last 90 days' : 'Last 12 months' }}</span>
+              </div>
+              <div class="chart-surface chart-surface--tall chart-surface--risk-scale">
+                <!-- Y-axis risk zone labels -->
+                <div class="risk-zone-axis" aria-hidden="true">
+                  <span class="risk-zone-axis__label risk-zone-axis__label--high">7–10</span>
+                  <span class="risk-zone-axis__label risk-zone-axis__label--med">4–6</span>
+                  <span class="risk-zone-axis__label risk-zone-axis__label--low">1–3</span>
+                </div>
+                <!-- Zone bands behind chart -->
+                <div class="risk-zone-bands" aria-hidden="true">
+                  <div class="risk-zone-band risk-zone-band--high"></div>
+                  <div class="risk-zone-band risk-zone-band--med"></div>
+                  <div class="risk-zone-band risk-zone-band--low"></div>
+                </div>
+                <svg viewBox="0 0 100 42" preserveAspectRatio="none" class="trend-chart" aria-hidden="true">
+                  <path class="trend-chart__area" [attr.d]="riskAreaChartPath()" />
+                  <path class="trend-chart__line" [attr.d]="riskChartPath()" />
+                </svg>
+                <div class="chart-labels">
+                  <span *ngFor="let label of analysisChartLabels()">{{ label }}</span>
+                </div>
+              </div>
+              <div class="risk-zone-legend" aria-label="Risk zone key">
+                <span class="risk-zone-pip risk-zone-pip--low"></span><span>1–3 Low</span>
+                <span class="risk-zone-pip risk-zone-pip--med"></span><span>4–6 Medium</span>
+                <span class="risk-zone-pip risk-zone-pip--high"></span><span>7–10 High</span>
+              </div>
+            </article>
+
+            <article class="panel-card">
+              <div class="panel-card__header">
+                <div>
+                  <p class="panel-card__eyebrow">Risk Status Distribution</p>
+                  <h2>Current breakdown</h2>
+                </div>
+              </div>
+
+              <div class="status-breakdown">
+                <div class="stacked-bar" *ngIf="reportRows().length > 0">
+                  <div
+                    *ngFor="let item of statusBreakdownItems()"
+                    class="stacked-bar__segment"
+                    [class.stacked-bar__segment--positive]="item.tone === 'positive'"
+                    [class.stacked-bar__segment--warning]="item.tone === 'warning'"
+                    [class.stacked-bar__segment--danger]="item.tone === 'negative'"
+                    [class.stacked-bar__segment--neutral]="item.tone === 'neutral'"
+                    [style.width]="item.percentage + '%'"
+                    [title]="item.label + ': ' + item.count"
+                  ></div>
+                </div>
+                <div class="status-empty" *ngIf="reportRows().length === 0">
+                  <p>No risk events recorded yet.</p>
+                </div>
+                <div class="status-legend">
+                  <div *ngFor="let item of statusBreakdownItems()" class="status-legend-row">
+                    <span
+                      class="status-legend-dot"
+                      [class.status-legend-dot--positive]="item.tone === 'positive'"
+                      [class.status-legend-dot--warning]="item.tone === 'warning'"
+                      [class.status-legend-dot--danger]="item.tone === 'negative'"
+                    ></span>
+                    <span class="status-legend-name">{{ item.label }}</span>
+                    <strong class="status-legend-count">{{ item.count }}</strong>
+                    <span class="status-legend-pct">{{ item.percentage }}%</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="analysis-sub-header">
+                <p class="panel-card__eyebrow">Top Critical Risks</p>
+                <h2>Priority queue</h2>
+              </div>
+              <div class="risk-list">
+                <article *ngFor="let row of filteredReportRows().slice(0, 4)" class="risk-list__item">
+                  <div>
+                    <h3>{{ row.name }}</h3>
+                    <p>{{ row.owner }}</p>
+                  </div>
+                  <span
+                    class="status-chip"
+                    [class.status-chip--warning]="row.varianceTone === 'warning'"
+                    [class.status-chip--danger]="row.varianceTone === 'negative'"
+                  >{{ row.variance }}</span>
+                </article>
+                <p *ngIf="filteredReportRows().length === 0" class="empty-state-text">No risk events match the current filter.</p>
+              </div>
+            </article>
+          </section>
+
+          <!-- Cost vs Risk Scatter + Primary vs Backup Comparison -->
+          <section class="analysis-chart-grid analysis-chart-grid--lower">
+
+            <!-- Score vs Risk scatter chart -->
+            <article class="panel-card">
+              <div class="panel-card__header">
+                <div>
+                  <p class="panel-card__eyebrow">Route Health vs Risk Exposure</p>
+                  <h2>Score vs Risk</h2>
+                </div>
+                <div class="scatter-axis-legend">
+                  <span>X = Score</span>
+                  <span>Y = Risk 1–10</span>
+                </div>
+              </div>
+              <div class="scatter-chart-wrap">
+                <!-- Y axis labels -->
+                <div class="scatter-y-axis" aria-hidden="true">
+                  <span>10</span><span>7</span><span>4</span><span>1</span>
+                </div>
+                <!-- Plot area -->
+                <div class="scatter-plot">
+                  <!-- Zone bands -->
+                  <div class="scatter-zone scatter-zone--high" aria-hidden="true">
+                    <span class="scatter-zone__label">High Risk</span>
+                  </div>
+                  <div class="scatter-zone scatter-zone--med" aria-hidden="true">
+                    <span class="scatter-zone__label">Medium</span>
+                  </div>
+                  <div class="scatter-zone scatter-zone--low" aria-hidden="true">
+                    <span class="scatter-zone__label">Low Risk</span>
+                  </div>
+                  <!-- Data points -->
+                  <div
+                    *ngFor="let pt of scoreVsRiskPoints()"
+                    class="scatter-dot"
+                    [class.scatter-dot--warn]="pt.tone === 'warning'"
+                    [class.scatter-dot--danger]="pt.tone === 'negative'"
+                    [class.scatter-dot--active]="analysisLaneFilter() === pt.id"
+                    [style.left]="pt.xPct + '%'"
+                    [style.bottom]="pt.yPct + '%'"
+                    [title]="pt.label + ' — Score: ' + pt.scoreNum.toFixed(0) + ' · Risk: ' + pt.riskNum + '/10'"
+                    (click)="setAnalysisLaneFilter(pt.id)"
+                  >
+                    <span class="scatter-dot__tooltip">{{ pt.label }}</span>
+                  </div>
+                </div>
+                <!-- X axis labels -->
+                <div class="scatter-x-axis" aria-hidden="true">
+                  <span>70%</span><span>80%</span><span>90%</span><span>100%</span>
+                </div>
+              </div>
+            </article>
+
+            <!-- Primary vs Backup comparison -->
+            <article class="panel-card">
+              <div class="panel-card__header">
+                <div>
+                  <p class="panel-card__eyebrow">Route Comparison</p>
+                  <h2>Primary vs Backup Route</h2>
+                </div>
+              </div>
+              <div *ngIf="primaryVsBackupData().length > 0; else noBackup" class="comparison-panel">
+                <div class="comparison-legend">
+                  <span class="comparison-swatch comparison-swatch--primary"></span>
+                  <span>{{ activeGroup()?.primary?.label ?? 'Primary' }}</span>
+                  <span class="comparison-swatch comparison-swatch--backup"></span>
+                  <span>{{ activeGroup()?.alternatives?.[0]?.label ?? 'Backup' }}</span>
+                </div>
+                <div *ngFor="let bar of primaryVsBackupData()" class="comparison-row">
+                  <div class="comparison-row__label">
+                    <span>{{ bar.metric }}</span>
+                    <span class="comparison-row__better" *ngIf="bar.lowerIsBetter ? bar.primaryValue > bar.backupValue : bar.primaryValue < bar.backupValue">Backup better</span>
+                    <span class="comparison-row__better comparison-row__better--primary" *ngIf="bar.lowerIsBetter ? bar.primaryValue < bar.backupValue : bar.primaryValue > bar.backupValue">Primary better</span>
+                  </div>
+                  <div class="comparison-bars">
+                    <div class="comparison-bar-wrap">
+                      <div class="comparison-bar comparison-bar--primary" [style.width]="bar.primaryPct + '%'"></div>
+                      <span class="comparison-bar__val">{{ bar.primaryValue.toFixed(bar.unit === '$' || bar.unit === 'h' ? 1 : 0) }}{{ bar.unit }}</span>
+                    </div>
+                    <div class="comparison-bar-wrap">
+                      <div class="comparison-bar comparison-bar--backup" [style.width]="bar.backupPct + '%'"></div>
+                      <span class="comparison-bar__val">{{ bar.backupValue.toFixed(bar.unit === '$' || bar.unit === 'h' ? 1 : 0) }}{{ bar.unit }}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <ng-template #noBackup>
+                <p class="empty-state-text">Select a lane group with backup routes to compare.</p>
+              </ng-template>
+            </article>
+          </section>
+
+          <!-- Lane Performance Table -->
+          <section class="panel-card table-card">
+            <div class="panel-card__header">
+              <div>
+                <p class="panel-card__eyebrow">Lane Performance</p>
+                <h2>All active routes</h2>
+              </div>
+              <button type="button" class="button button--ghost" (click)="navigateToSection('all-lanes')">View All Lanes</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Lane</th>
+                    <th>Route</th>
+                    <th>Score</th>
+                    <th>Duration</th>
+                    <th>Risk Level</th>
+                    <th>Nodes</th>
+                    <th>On-Time Rate</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr
+                    *ngFor="let row of lanePerformanceRows()"
+                    class="data-table__row--clickable"
+                    (click)="openLaneOverview(row.laneId)"
+                  >
+                    <td><strong>{{ row.label }}</strong></td>
+                    <td class="table-route-cell">{{ row.title }}</td>
+                    <td>
+                      <span
+                        class="status-chip"
+                        [class.status-chip--warning]="row.tone === 'warning'"
+                        [class.status-chip--danger]="row.tone === 'negative'"
+                      >{{ row.score }}</span>
+                    </td>
+                    <td>{{ row.duration }}</td>
+                    <td>
+                      <span
+                        class="risk-indicator"
+                        [class.risk-indicator--warning]="row.tone === 'warning'"
+                        [class.risk-indicator--danger]="row.tone === 'negative'"
+                      >{{ row.riskLevel }}</span>
+                    </td>
+                    <td>{{ row.stops }}</td>
+                    <td>{{ row.onTimeRate }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- Route Health + Escalations -->
+          <section class="analysis-lower-grid">
+            <article class="panel-card">
+              <div class="panel-card__header">
+                <div>
+                  <p class="panel-card__eyebrow">Route Health Analysis</p>
+                  <h2>Route Health Score by Lane</h2>
+                </div>
+              </div>
+              <div class="bar-chart">
+                <div *ngFor="let bar of healthChartBars()" class="bar-row">
+                  <div class="bar-row__header">
+                    <span class="bar-row__label" [title]="bar.label">{{ bar.label }}</span>
+                    <span class="bar-row__value">{{ bar.detail }}</span>
+                  </div>
+                  <div class="bar-row__track">
+                    <div
+                      class="bar-row__fill"
+                      [class.bar-row__fill--warning]="bar.tone === 'warning'"
+                      [class.bar-row__fill--danger]="bar.tone === 'negative'"
+                      [style.width]="getBarWidth(bar) + '%'"
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            </article>
+
+            <article class="panel-card alert-stack">
+              <div class="panel-card__header">
+                <div>
+                  <p class="panel-card__eyebrow">Escalations</p>
+                  <h2>Immediate attention</h2>
+                </div>
+              </div>
+              <article *ngFor="let alert of analysisAlerts()" class="alert-card">
+                <span
+                  class="status-chip"
+                  [class.status-chip--warning]="alert.priority === 'medium'"
+                  [class.status-chip--danger]="alert.priority === 'high'"
+                >{{ alert.priority }}</span>
+                <h3>{{ alert.title }}</h3>
+                <p>{{ alert.detail }}</p>
+              </article>
+            </article>
+          </section>
+
+          <!-- Risk Events Table -->
+          <section class="panel-card table-card">
+            <div class="panel-card__header">
+              <div>
+                <p class="panel-card__eyebrow">Risk Events</p>
+                <h2>Mitigation tracker</h2>
+              </div>
+              <div class="table-header-actions">
+                <div class="chart-toggle">
+                  <button
+                    type="button"
+                    class="chart-toggle__button"
+                    [class.chart-toggle__button--active]="reportViewMode() === 'updated'"
+                    (click)="applyReportViewMode('updated')"
+                  >By Date</button>
+                  <button
+                    type="button"
+                    class="chart-toggle__button"
+                    [class.chart-toggle__button--active]="reportViewMode() === 'status'"
+                    (click)="applyReportViewMode('status')"
+                  >By Status</button>
+                  <button
+                    type="button"
+                    class="chart-toggle__button"
+                    [class.chart-toggle__button--active]="reportViewMode() === 'owner'"
+                    (click)="applyReportViewMode('owner')"
+                  >By Stage</button>
+                </div>
+                <button *ngIf="!reportFormOpen()" type="button" class="button button--ghost" (click)="beginAddReport()">+ Add Risk</button>
+              </div>
+            </div>
+
+            <div *ngIf="reportFormOpen()" class="inline-form">
+              <div class="inline-form__header">
+                <h3>{{ editingReportId() !== null ? 'Edit Risk Scenario' : 'Add Risk Scenario' }}</h3>
+                <button type="button" class="text-link" (click)="cancelReportForm()">Cancel</button>
+              </div>
+              <div class="form-grid">
+                <label class="field">
+                  <span>Scenario Name</span>
+                  <input type="text" [(ngModel)]="reportDraft.name" placeholder="e.g. Port Strike Notification" />
+                </label>
+                <label class="field">
+                  <span>Stage / Owner</span>
+                  <input type="text" [(ngModel)]="reportDraft.owner" placeholder="e.g. Transport" />
+                </label>
+                <label class="field">
+                  <span>Severity</span>
+                  <select [(ngModel)]="reportDraft.variance">
+                    <option *ngFor="let option of varianceOptions" [ngValue]="option">{{ option }}</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Status</span>
+                  <select [(ngModel)]="reportDraft.status">
+                    <option *ngFor="let option of reportStatusOptions" [ngValue]="option">{{ option }}</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>Date</span>
+                  <input type="date" [(ngModel)]="reportDraft.updatedOn" />
+                </label>
+              </div>
+              <div class="form-footer">
+                <button type="button" class="button button--primary" (click)="saveReport()">
+                  {{ editingReportId() !== null ? 'Save Changes' : 'Add Risk Scenario' }}
+                </button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Risk Scenario</th>
+                    <th>Stage</th>
+                    <th>Severity</th>
+                    <th>Status</th>
+                    <th>Updated</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let row of filteredReportRows()">
+                    <td><strong>{{ row.name }}</strong></td>
+                    <td>{{ row.owner }}</td>
+                    <td>
+                      <span
+                        class="status-chip"
+                        [class.status-chip--warning]="row.varianceTone === 'warning'"
+                        [class.status-chip--danger]="row.varianceTone === 'negative'"
+                      >{{ row.variance }}</span>
+                    </td>
+                    <td>{{ row.status }}</td>
+                    <td>{{ row.updatedLabel }}</td>
+                    <td class="table-actions">
+                      <button type="button" class="table-action-btn" (click)="editReport(row)">Edit</button>
+                      <button type="button" class="table-action-btn table-action-btn--danger" (click)="deleteReport(row.id)">Delete</button>
+                    </td>
+                  </tr>
+                  <tr *ngIf="filteredReportRows().length === 0">
+                    <td colspan="6" class="table-empty-cell">No risk events recorded. Use "+ Add Risk" to create the first entry.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </ng-container>
+
+        <!-- ═══════════════════════════════════════════════════════════
+             LANE OVERVIEW — Detail inspection view
+        ════════════════════════════════════════════════════════════ -->
+        <ng-container *ngSwitchCase="'lane-overview'">
+
+          <!-- Quick nav breadcrumb -->
+          <div class="overview-nav-bar">
+            <button type="button" class="overview-nav-bar__back" (click)="navigateToSection('all-lanes')">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 5l-5 5 5 5" />
+              </svg>
+              All Lane Groups
+            </button>
+            <button type="button" class="button button--ghost button--sm" (click)="navigateToSection('lane-builder')">
+              + Create Lane
+            </button>
+          </div>
+
+          <!-- ── Route Hierarchy Panel (group context) ── -->
+          <ng-container *ngIf="activeGroup() as group">
+
+            <!-- Issue alert banner -->
+            <div
+              *ngIf="group.issueText"
+              class="group-alert-banner"
+              [class.group-alert-banner--warning]="group.groupStatus === 'warning'"
+              [class.group-alert-banner--danger]="group.groupStatus === 'disrupted'"
+            >
+              <div class="group-alert-banner__icon">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                  <path d="M10 3L2 17h16L10 3Z" />
+                  <path d="M10 9v4M10 14.5v.5" stroke-linecap="round" />
+                </svg>
+              </div>
+              <div class="group-alert-banner__text">
+                <strong>Primary Route Alert</strong>
+                <p>{{ group.issueText }}</p>
+              </div>
+              <div *ngIf="group.recommended" class="group-alert-banner__action">
+                <span>Recommended:</span>
+                <button type="button" class="text-link" (click)="selectRouteInGroup(group.recommended!.id)">
+                  Switch to {{ group.recommended.label }}
+                </button>
+              </div>
+            </div>
+
+            <!-- Route hierarchy selector -->
+            <div class="route-hierarchy">
+              <div class="route-hierarchy__header">
+                <div>
+                  <p class="route-hierarchy__eyebrow">{{ group.group.origin }} → {{ group.group.destination }}</p>
+                  <h3 class="route-hierarchy__title">{{ group.group.label }}</h3>
+                </div>
+                <div class="route-hierarchy__tags">
+                  <span *ngFor="let tag of group.group.tags" class="lane-tag">{{ tag }}</span>
+                  <span class="route-hierarchy__count">{{ group.alternatives.length + 1 }} routes</span>
+                </div>
+              </div>
+
+              <div class="route-hierarchy__options">
+                <!-- Primary route card -->
+                <button
+                  type="button"
+                  class="route-option route-option--primary"
+                  [class.route-option--active]="activeLaneId() === group.primary.id"
+                  [class.route-option--warning]="group.primary.tone === 'warning'"
+                  [class.route-option--danger]="group.primary.tone === 'negative'"
+                  (click)="selectRouteInGroup(group.primary.id)"
+                >
+                  <div class="route-option__role-row">
+                    <span class="route-role-badge route-role-badge--primary">Primary</span>
+                    <span
+                      *ngIf="group.groupStatus !== 'healthy'"
+                      class="group-status-dot"
+                      [class.group-status-dot--warning]="group.groupStatus === 'warning'"
+                      [class.group-status-dot--danger]="group.groupStatus === 'disrupted'"
+                    ></span>
+                  </div>
+                  <strong class="route-option__label">{{ group.primary.label }}</strong>
+                  <p class="route-option__title">{{ group.primary.title }}</p>
+                  <div class="route-option__metrics">
+                    <div class="route-option__metric">
+                      <span>Duration</span>
+                      <strong>{{ group.primary.duration }}</strong>
+                    </div>
+                    <div class="route-option__metric">
+                      <span>Score</span>
+                      <strong>{{ group.primary.score }}</strong>
+                    </div>
+                    <div class="route-option__metric">
+                      <span>On-Time</span>
+                      <strong>{{ getOnTimeForRoute(group.primary.id) }}</strong>
+                    </div>
+                  </div>
+                </button>
+
+                <!-- Alternative route cards -->
+                <button
+                  *ngFor="let alt of group.alternatives; let i = index"
+                  type="button"
+                  class="route-option"
+                  [class.route-option--active]="activeLaneId() === alt.id"
+                  [class.route-option--recommended]="group.recommended?.id === alt.id && group.groupStatus !== 'healthy'"
+                  [class.route-option--warning]="alt.tone === 'warning'"
+                  (click)="selectRouteInGroup(alt.id)"
+                >
+                  <div class="route-option__role-row">
+                    <span class="route-role-badge">{{ getAlternativeRoleLabel(i) }}</span>
+                    <span
+                      *ngIf="group.recommended?.id === alt.id && group.groupStatus !== 'healthy'"
+                      class="recommended-badge"
+                    >↑ Recommended</span>
+                  </div>
+                  <strong class="route-option__label">{{ alt.label }}</strong>
+                  <p class="route-option__title">{{ alt.title }}</p>
+                  <div class="route-option__metrics">
+                    <div class="route-option__metric">
+                      <span>Duration</span>
+                      <strong>{{ alt.duration }}</strong>
+                    </div>
+                    <div class="route-option__metric">
+                      <span>Score</span>
+                      <strong>{{ alt.score }}</strong>
+                    </div>
+                    <div class="route-option__metric">
+                      <span>On-Time</span>
+                      <strong>{{ getOnTimeForRoute(alt.id) }}</strong>
+                    </div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </ng-container>
+
+          <!-- Overview summary card -->
+          <section class="overview-summary">
+            <div class="overview-summary__header">
+              <div>
+                <p class="panel-card__eyebrow">Current Lane</p>
+                <h2>{{ activeLane().title }}</h2>
+              </div>
+              <span
+                class="status-chip"
+                [class.status-chip--warning]="activeLane().tone === 'warning'"
+                [class.status-chip--danger]="activeLane().tone === 'negative'"
+              >{{ currentLaneRiskLabel() }}</span>
+            </div>
+
+            <div class="overview-summary__stats">
+              <div><span>Temperature Control</span><strong>{{ routeConfig.temperature }}</strong></div>
+              <div><span>Lead Time</span><strong>{{ currentLaneDuration() }}</strong></div>
+              <div><span>Service Commitment</span><strong>{{ routeConfig.serviceLevel }}</strong></div>
+              <div><span>Certifications</span><strong>GDP / FDA</strong></div>
+              <div><span>Shipment ID</span><strong>{{ currentShipmentId() }}</strong></div>
+              <div><span>Score</span><strong>{{ activeLane().score }}</strong></div>
+            </div>
+          </section>
+
+          <!-- Route progress stepper -->
+          <section class="route-progress">
+            <button
+              *ngFor="let stop of activeLaneStops(); trackBy: trackById"
+              type="button"
+              class="route-progress__step"
+              [class.route-progress__step--active]="highlightedOverviewStopId() === stop.id"
+              (click)="selectStop(stop.id)"
+            >
+              <span
+                class="route-progress__dot"
+                [class.route-progress__dot--warning]="stop.riskTone === 'warning'"
+                [class.route-progress__dot--danger]="stop.riskTone === 'negative'"
+              ></span>
+              <strong>{{ stop.code }}</strong>
+              <span>{{ stop.name }}</span>
+            </button>
+          </section>
+
+          <!-- Map + inspector -->
+          <section id="lane-overview-map-section" class="map-overview-grid">
+            <article class="panel-card map-card">
+              <div class="panel-card__header">
+                <div>
+                  <p class="panel-card__eyebrow">Supply Chain Map</p>
+                  <h2>{{ currentShipmentId() }}</h2>
+                </div>
+                <span class="status-chip" [class.status-chip--warning]="activeLane().tone === 'warning'">
+                  {{ activeLane().score }}
+                </span>
+              </div>
+              <div class="map-card__art">
+                <svg #ovMapSvg
+                  [attr.viewBox]="mapViewBoxStr()"
+                  class="map-card__svg"
+                  (wheel)="onMapWheel($event, ovMapSvg)"
+                  (mousedown)="onMapMouseDown($event)"
+                  (mousemove)="onMapMouseMove($event, ovMapSvg)"
+                  (mouseup)="onMapMouseUp()"
+                  (mouseleave)="onMapMouseUp()"
+                >
+                  <rect x="0" y="0" width="360" height="220" class="map-card__ocean" />
+                  <g class="map-card__land-layer">
+                    <path *ngFor="let path of worldLandPaths(); trackBy: trackByIndex" class="map-card__land" [attr.d]="path" />
+                  </g>
+                  <g class="map-card__country-layer">
+                    <path *ngFor="let path of worldCountryPaths(); trackBy: trackByIndex" class="map-card__country-boundary" [attr.d]="path" />
+                  </g>
+                  <g class="map-card__hubs-layer">
+                    <g *ngFor="let hub of mapVisibleHubs()"
+                       class="map-card__hub"
+                       [class.map-card__hub--route-stop]="routeMapPoints().some(p => p.code === hub.code)"
+                       (click)="onMapCityClick(hub, $event)"
+                    >
+                      <circle [attr.cx]="hub.px" [attr.cy]="hub.py" [attr.r]="mapHubR()" />
+                      <text [attr.x]="hub.px" [attr.y]="mapHubTextY(hub.py)" [attr.font-size]="mapLabelSize()">{{ hub.city }}</text>
+                    </g>
+                  </g>
+                  <path class="map-card__route" [attr.d]="routeMapPath()" [style.stroke-width]="mapStrokeW()" />
+                  <g
+                    *ngFor="let point of routeMapPoints()"
+                    class="map-card__marker"
+                    [class.map-card__marker--origin]="point.kind === 'start'"
+                    [class.map-card__marker--destination]="point.kind === 'destination'"
+                    [class.map-card__marker--warning]="point.tone === 'warning'"
+                    [class.map-card__marker--danger]="point.tone === 'negative'"
+                    [class.map-card__marker--active]="point.isActive"
+                    (click)="selectStop(point.stopId)"
+                  >
+                    <circle [attr.cx]="point.x" [attr.cy]="point.y" [attr.r]="mapMarkerR()" />
+                    <text [attr.x]="point.x" [attr.y]="mapMarkerTextY(point.y)" [attr.font-size]="mapLabelSize()">{{ point.code }}</text>
+                  </g>
+                </svg>
+                <div class="map-controls" aria-hidden="true">
+                  <button type="button" class="map-ctrl-btn" (click)="onMapZoomIn()" title="Zoom in">+</button>
+                  <button type="button" class="map-ctrl-btn" (click)="onMapZoomOut()" title="Zoom out">−</button>
+                  <button type="button" class="map-ctrl-btn map-ctrl-btn--fit" (click)="fitMapToRoute()" title="Fit route">⊙</button>
+                </div>
+              </div>
+              <div class="map-card__legend">
+                <button
+                  *ngFor="let point of routeMapPoints()"
+                  type="button"
+                  class="map-card__legend-item"
+                  [class.map-card__legend-item--active]="point.isActive"
+                  (click)="selectStop(point.stopId)"
+                >
+                  <span
+                    class="map-card__legend-dot"
+                    [class.map-card__legend-dot--warning]="point.tone === 'warning'"
+                    [class.map-card__legend-dot--danger]="point.tone === 'negative'"
+                  ></span>
+                  <div>
+                    <strong>{{ point.code }}</strong>
+                    <span>{{ point.kind === 'start' ? laneEndpoints().start : point.kind === 'destination' ? laneEndpoints().destination : point.location }}</span>
+                  </div>
+                </button>
+              </div>
+            </article>
+
+            <article class="panel-card route-inspector">
+              <div class="panel-card__header">
+                <div>
+                  <p class="panel-card__eyebrow">Selected Checkpoint</p>
+                  <h2>{{ selectedStop()?.name }}</h2>
+                </div>
+                <span
+                  class="status-chip"
+                  [class.status-chip--warning]="selectedStop()?.riskTone === 'warning'"
+                  [class.status-chip--danger]="selectedStop()?.riskTone === 'negative'"
+                >{{ selectedStop()?.riskTag }}</span>
+              </div>
+
+              <p class="route-inspector__summary">{{ selectedStop()?.summary }}</p>
+
+              <div class="route-inspector__stats">
+                <div><span>Start Position</span><strong>{{ laneEndpoints().start }}</strong></div>
+                <div><span>Destination</span><strong>{{ laneEndpoints().destination }}</strong></div>
+                <div><span>Lead Time</span><strong>{{ selectedStop()?.leadTime }}</strong></div>
+                <div><span>Operator</span><strong>{{ selectedStop()?.facility }}</strong></div>
+              </div>
+
+              <div *ngIf="selectedStop()?.alertNote" class="alert-banner">{{ selectedStop()?.alertNote }}</div>
+
+              <div class="route-inspector__plans">
+                <article *ngFor="let item of selectedStopPlanItems()" class="alternative-card">
+                  <div class="alternative-card__body">
+                    <div class="alternative-card__title-row">
+                      <span class="alternative-card__icon" aria-hidden="true"></span>
+                      <h3>{{ item.label }}</h3>
+                    </div>
+                    <div class="alternative-card__details-grid">
+                      <div><span>Company</span><strong>{{ getPlanItemCompany(item) }}</strong></div>
+                      <div><span>Mode</span><strong>{{ getPlanItemMode(item) }}</strong></div>
+                      <div><span>Certification</span><strong>{{ getPlanItemCertification(item) }}</strong></div>
+                    </div>
+                  </div>
+                  <span
+                    class="status-chip"
+                    [class.status-chip--warning]="item.tone === 'warning'"
+                    [class.status-chip--danger]="item.tone === 'negative'"
+                  >{{ item.status }}</span>
+                </article>
+              </div>
+            </article>
+          </section>
+
+          <!-- Checkpoint timeline (read-only) -->
+          <section class="timeline-stack timeline-stack--overview">
+            <div class="timeline-stack__line" aria-hidden="true"></div>
+
+            <ng-container *ngFor="let stop of activeLaneStops(); let i = index; trackBy: trackById">
+
+              <!-- Transport flow leg between route nodes -->
+              <div *ngIf="i > 0" class="transport-flow-leg">
+                <div class="transport-flow-leg__track" aria-hidden="true"></div>
+                <div class="transport-flow-leg__card">
+                  <div class="transport-flow-leg__icon-col">
+                    <ng-container *ngTemplateOutlet="transportIconTpl; context: {iconType: getTransportModeIconType(getStopAtIndex(i - 1)?.type ?? '')}"></ng-container>
+                    <span class="transport-flow-leg__mode-label">{{ getTransportModeLabel(getStopAtIndex(i - 1)?.type ?? '') }}</span>
+                  </div>
+                  <div class="transport-flow-leg__body">
+                    <div class="transport-flow-leg__carrier">{{ getTransportCarrierForConnector(i - 1) }}</div>
+                    <div class="transport-flow-leg__metrics">
+                      <div class="transport-flow-leg__metric">
+                        <span>Est. Time</span>
+                        <strong>{{ getStopAtIndex(i - 1)?.leadTime }}</strong>
+                      </div>
+                      <div class="transport-flow-leg__metric">
+                        <span>Reliability</span>
+                        <strong>{{ getLegReliabilityDisplay(i - 1) }}</strong>
+                      </div>
+                      <div class="transport-flow-leg__metric">
+                        <span>Risk</span>
+                        <strong
+                          class="transport-flow-leg__risk"
+                          [class.transport-flow-leg__risk--warn]="getStopAtIndex(i - 1)?.riskTone === 'warning'"
+                          [class.transport-flow-leg__risk--danger]="getStopAtIndex(i - 1)?.riskTone === 'negative'"
+                        >{{ getLegRiskLabel(i - 1) }}</strong>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="transport-flow-leg__score-col">
+                    <div
+                      class="risk-score-badge"
+                      [class.risk-score-badge--warn]="getStopAtIndex(i - 1)?.riskTone === 'warning'"
+                      [class.risk-score-badge--danger]="getStopAtIndex(i - 1)?.riskTone === 'negative'"
+                    >
+                      <span class="risk-score-badge__num">{{ getLegRiskScore(i - 1) }}</span>
+                      <span class="risk-score-badge__denom">/10</span>
+                    </div>
+                    <span class="risk-score-badge__label">Risk Score</span>
+                  </div>
+                </div>
+              </div>
+
+              <article
+                class="timeline-card"
+                [class.timeline-card--focus]="highlightedOverviewStopId() === stop.id"
+                [class.timeline-card--alert]="stop.riskTone !== 'positive'"
+              >
+                <div class="timeline-card__header">
+                  <div class="timeline-card__title-block">
+                    <span class="timeline-card__icon">{{ stop.code.slice(0, 2) }}</span>
+                    <div>
+                      <h2>{{ stop.name }}</h2>
+                      <p>{{ stop.location }}</p>
+                    </div>
+                  </div>
+                  <span
+                    class="status-chip"
+                    [class.status-chip--warning]="stop.riskTone === 'warning'"
+                    [class.status-chip--danger]="stop.riskTone === 'negative'"
+                  >{{ stop.riskTag }}</span>
+                </div>
+
+                <div class="timeline-card__details">
+                  <div><span>Mode</span><strong>{{ stop.type }}</strong></div>
+                  <div><span>Temp</span><strong>{{ stop.temperature }}</strong></div>
+                  <div><span>Lead Time</span><strong>{{ stop.leadTime }}</strong></div>
+                  <div><span>Top Cert</span><strong>{{ stop.complianceStatus }}</strong></div>
+                </div>
+
+                <div class="timeline-card__company">
+                  <span>Company</span>
+                  <strong>{{ stop.facility }}</strong>
+                </div>
+
+                <div *ngIf="stop.alertNote" class="alert-banner">{{ stop.alertNote }}</div>
+              </article>
+            </ng-container>
+          </section>
+
+
+        </ng-container>
+
+      </ng-container>
+
+      <!-- ── Transport icon template (used via ngTemplateOutlet throughout) ── -->
+      <ng-template #transportIconTpl let-iconType="iconType">
+        <div class="transport-icon" [ngSwitch]="iconType">
+          <!-- Airplane / Air Freight -->
+          <svg *ngSwitchCase="'airplane'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 2L11 13"/>
+            <path d="M22 2L15 22l-4-9-9-4 20-7z"/>
+          </svg>
+          <!-- Truck / Road -->
+          <svg *ngSwitchCase="'truck'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="1" y="3" width="15" height="13"/>
+            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/>
+            <circle cx="5.5" cy="18.5" r="2.5"/>
+            <circle cx="18.5" cy="18.5" r="2.5"/>
+          </svg>
+          <!-- Courier / Last-Mile Van -->
+          <svg *ngSwitchCase="'courier'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 17H3a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v3"/>
+            <rect x="9" y="11" width="14" height="10" rx="2"/>
+            <circle cx="12" cy="21" r="1"/>
+            <circle cx="20" cy="21" r="1"/>
+          </svg>
+          <!-- Train / Rail -->
+          <svg *ngSwitchCase="'train'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="4" y="4" width="16" height="12" rx="2"/>
+            <path d="M4 8h16M12 4v8M2 20l4-4h12l4 4"/>
+            <circle cx="8.5" cy="16" r="1.5"/>
+            <circle cx="15.5" cy="16" r="1.5"/>
+          </svg>
+          <!-- Ship / Sea Freight -->
+          <svg *ngSwitchCase="'ship'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 21c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1 .6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+            <path d="M19.38 20A11.6 11.6 0 0 1 21 14l-9-4-9 4c0 2 .46 3.86 1.22 5.5"/>
+            <path d="M10 2v8M2 10l10-6 10 6"/>
+          </svg>
+          <!-- Warehouse / Hub Transfer (default) -->
+          <svg *ngSwitchDefault viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            <polyline points="9 22 9 12 15 12 15 22"/>
+          </svg>
+        </div>
+      </ng-template>
+
+    </main>
+  </div>
+</ng-template>
+
+<div
+  *ngIf="toast()"
+  class="toast"
+  [class.toast--warning]="toast()?.tone === 'warning'"
+  [class.toast--info]="toast()?.tone === 'info'"
+>
+  {{ toast()?.message }}
+</div>
