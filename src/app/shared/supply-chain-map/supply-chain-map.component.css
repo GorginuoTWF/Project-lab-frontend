@@ -1,0 +1,133 @@
+:host {
+  display: block;
+}
+
+.map-art {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+
+.map-svg {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 360 / 220;
+  display: block;
+  cursor: grab;
+}
+.map-svg:active {
+  cursor: grabbing;
+}
+
+.map-ocean {
+  fill: #0a1b2e;
+}
+
+.map-land {
+  fill: #1b2740;
+  stroke: rgba(148, 163, 184, 0.18);
+  stroke-width: 0.42;
+  stroke-linejoin: round;
+}
+
+.map-country-boundary {
+  fill: none;
+  stroke: rgba(148, 163, 184, 0.22);
+  stroke-width: 0.4;
+  stroke-linejoin: round;
+}
+
+.map-route {
+  fill: none;
+  stroke: var(--accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.85;
+}
+
+.map-hub {
+  cursor: default;
+}
+.map-hub--interactive {
+  cursor: pointer;
+}
+.map-hub circle {
+  fill: #45577a;
+  stroke: var(--surface-sunken);
+  stroke-width: 0.5;
+  transition: fill 0.15s ease;
+}
+.map-hub--selected circle {
+  fill: var(--primary);
+}
+.map-hub--interactive:hover circle {
+  fill: var(--accent);
+}
+.map-hub text {
+  fill: var(--text-faint);
+  font-family: var(--font-ui);
+  font-weight: 500;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.map-marker {
+  cursor: pointer;
+}
+.map-marker circle {
+  fill: var(--good);
+  stroke: var(--surface-sunken);
+  stroke-width: 0.7;
+}
+.map-marker text {
+  fill: var(--text);
+  font-family: var(--font-ui);
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.map-marker--warning circle {
+  fill: var(--warn);
+}
+.map-marker--danger circle {
+  fill: var(--danger);
+}
+.map-marker--active circle {
+  fill: var(--primary);
+}
+.map-marker--active text {
+  fill: var(--primary-strong);
+}
+
+.map-controls {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.map-ctrl-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: var(--shadow-card);
+}
+.map-ctrl-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+.map-ctrl-btn--fit {
+  font-size: 0.85rem;
+}

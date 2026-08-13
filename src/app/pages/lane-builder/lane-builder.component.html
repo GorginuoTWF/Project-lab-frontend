@@ -1,0 +1,380 @@
+<section class="page-header">
+  <div>
+    <p class="page-eyebrow">Lane Management</p>
+    <h1>Lane Builder</h1>
+    <p>Design and configure a new logistics route from scratch — define checkpoints, transport modes, compliance targets, and performance parameters.</p>
+  </div>
+</section>
+
+<div class="builder-banner">
+  <div class="builder-banner__route">
+    <div class="builder-banner__node">
+      <span class="builder-banner__dot builder-banner__dot--origin"></span>
+      <span>{{ getOriginLabel() || 'Origin pending' }}</span>
+    </div>
+    <div class="builder-banner__connector">
+      <div class="builder-banner__line"></div>
+      <span class="builder-banner__via">
+        {{ builderCheckpoints().length ? (builderCheckpoints()[0].location?.code || 'VIA') : 'DIRECT' }}
+      </span>
+      <div class="builder-banner__line"></div>
+    </div>
+    <div class="builder-banner__node">
+      <span class="builder-banner__dot builder-banner__dot--dest"></span>
+      <span>{{ getDestLabel() || 'Destination pending' }}</span>
+    </div>
+  </div>
+  <p class="builder-banner__hint" *ngIf="builderMode() === null">Choose how you want to use Lane Builder.</p>
+  <p class="builder-banner__hint" *ngIf="builderMode() === 'new-group'">Creating a new lane group from scratch. Checkpoints are optional.</p>
+  <p class="builder-banner__hint" *ngIf="builderMode() === 'add-to-group'">
+    Adding a route to: <strong>{{ getTargetGroupLabel() || 'selected group' }}</strong>
+  </p>
+</div>
+
+<div *ngIf="builderMode() === null" class="builder-mode-select">
+  <button type="button" class="builder-mode-card" (click)="selectBuilderMode('new-group')">
+    <div class="builder-mode-card__icon">＋</div>
+    <div class="builder-mode-card__body">
+      <span class="builder-mode-card__title">Create New Lane Group</span>
+      <span class="builder-mode-card__desc">Design a brand-new origin → destination lane from scratch with its own group.</span>
+    </div>
+  </button>
+  <button type="button" class="builder-mode-card" (click)="selectBuilderMode('add-to-group')">
+    <div class="builder-mode-card__icon">⊕</div>
+    <div class="builder-mode-card__body">
+      <span class="builder-mode-card__title">Add Route to Existing Lane</span>
+      <span class="builder-mode-card__desc">Add a backup, alternative, or emergency route to an existing lane group.</span>
+    </div>
+  </button>
+</div>
+
+<section *ngIf="builderMode() === 'add-to-group'" class="builder-card">
+  <div class="builder-card__step-header">
+    <span class="builder-step-badge">00</span>
+    <div>
+      <h2>Target Lane Group &amp; Route Type</h2>
+      <p>Select which lane group this route belongs to and what kind of alternative it represents.</p>
+    </div>
+  </div>
+  <div class="form-grid form-grid--4col">
+    <div class="field" style="grid-column: span 2">
+      <span class="field__label">Lane Group <span class="field-required">*</span></span>
+      <select [ngModel]="builderTargetGroupId()" (ngModelChange)="setBuilderTargetGroup($event)">
+        <option *ngFor="let g of allSelectableGroups()" [ngValue]="g.id">
+          {{ g.origin }} → {{ g.destination }} · {{ g.routeCount }} route{{ g.routeCount !== 1 ? 's' : '' }}
+        </option>
+      </select>
+    </div>
+    <div class="field" style="grid-column: span 2">
+      <span class="field__label">Route Type <span class="field-required">*</span></span>
+      <select [ngModel]="builderRouteType()" (ngModelChange)="selectBuilderRouteType($event)">
+        <option>Backup Route</option>
+        <option>Alternative Route</option>
+        <option>Emergency Route</option>
+        <option>Secondary Route</option>
+        <option>Alternative Air Route</option>
+        <option>Alternative Sea Route</option>
+      </select>
+    </div>
+  </div>
+  <div class="builder-mode-back">
+    <button type="button" class="button button--ghost button--sm" (click)="resetBuilderToModeSelect()">← Back to mode selection</button>
+  </div>
+</section>
+
+<div *ngIf="builderMode() === 'new-group'" class="builder-mode-back">
+  <button type="button" class="button button--ghost button--sm" (click)="resetBuilderToModeSelect()">← Back to mode selection</button>
+</div>
+
+<ng-container *ngIf="builderMode() !== null">
+
+  <section class="builder-card">
+    <div class="builder-card__step-header">
+      <span class="builder-step-badge">01</span>
+      <div>
+        <h2>Route Endpoints</h2>
+        <p>Select the origin and destination. Start typing to search cities and airports.</p>
+      </div>
+    </div>
+    <div class="form-grid form-grid--4col">
+      <div class="field autocomplete-field">
+        <span class="field__label">Origin Location <span class="field-required">*</span></span>
+        <input type="text"
+          [value]="originQuery()"
+          (input)="setOriginQuery($any($event.target).value)"
+          (focus)="openAutocomplete('origin')"
+          (blur)="closeAutocompleteDelayed()"
+          placeholder="Search city or airport..." />
+        <div *ngIf="autocompleteKey() === 'origin' && autocompleteSuggestions().length" class="autocomplete-dropdown">
+          <button *ngFor="let loc of autocompleteSuggestions()" type="button" class="autocomplete-option" (mousedown)="selectOriginLoc(loc)">
+            <span class="autocomplete-option__code">{{ loc.code }}</span>
+            <span>{{ loc.city }}, {{ loc.country }}</span>
+          </button>
+        </div>
+        <div *ngIf="builderOriginLoc()" class="autocomplete-selected">
+          <span class="autocomplete-selected__code">{{ builderOriginLoc()!.code }}</span>
+          <span>{{ builderOriginLoc()!.city }}, {{ builderOriginLoc()!.country }}</span>
+        </div>
+      </div>
+      <label class="field">
+        <span>Origin Site / Facility</span>
+        <input type="text" [ngModel]="store.routeConfig().originSite" (ngModelChange)="store.updateRouteConfig({ originSite: $event })" placeholder="Pharma Hub Brussels" />
+      </label>
+      <div class="field autocomplete-field">
+        <span class="field__label">Destination Location <span class="field-required">*</span></span>
+        <input type="text"
+          [value]="destQuery()"
+          (input)="setDestQuery($any($event.target).value)"
+          (focus)="openAutocomplete('dest')"
+          (blur)="closeAutocompleteDelayed()"
+          placeholder="Search city or airport..." />
+        <div *ngIf="autocompleteKey() === 'dest' && autocompleteSuggestions().length" class="autocomplete-dropdown">
+          <button *ngFor="let loc of autocompleteSuggestions()" type="button" class="autocomplete-option" (mousedown)="selectDestLoc(loc)">
+            <span class="autocomplete-option__code">{{ loc.code }}</span>
+            <span>{{ loc.city }}, {{ loc.country }}</span>
+          </button>
+        </div>
+        <div *ngIf="builderDestLoc()" class="autocomplete-selected">
+          <span class="autocomplete-selected__code">{{ builderDestLoc()!.code }}</span>
+          <span>{{ builderDestLoc()!.city }}, {{ builderDestLoc()!.country }}</span>
+        </div>
+      </div>
+      <label class="field">
+        <span>Destination Site / Facility</span>
+        <input type="text" [ngModel]="store.routeConfig().destinationSite" (ngModelChange)="store.updateRouteConfig({ destinationSite: $event })" placeholder="LAX Distribution Center" />
+      </label>
+      <label class="field">
+        <span>Temperature Control</span>
+        <select [ngModel]="store.routeConfig().temperature" (ngModelChange)="store.updateRouteConfig({ temperature: $event })">
+          <option *ngFor="let option of temperatureOptions" [ngValue]="option">{{ option }}</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Service Level</span>
+        <select [ngModel]="store.routeConfig().serviceLevel" (ngModelChange)="store.updateRouteConfig({ serviceLevel: $event })">
+          <option *ngFor="let option of serviceLevelOptions" [ngValue]="option">{{ option }}</option>
+        </select>
+      </label>
+    </div>
+    <div class="departure-row">
+      <label class="field">
+        <span>Departure Date</span>
+        <input type="date" [ngModel]="builderDepartureDate()" (ngModelChange)="builderDepartureDate.set($event)" [attr.min]="departureMinDate()" />
+      </label>
+      <label class="field">
+        <span>Departure Time</span>
+        <input type="time" [ngModel]="builderDepartureTime()" (ngModelChange)="builderDepartureTime.set($event)" [attr.min]="builderMinTime()" />
+      </label>
+      <div *ngIf="builderDepartureDisplay()" class="departure-display">
+        <span class="departure-display__label">Departs</span>
+        <strong>{{ builderDepartureDisplay() }}</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="builder-card">
+    <div class="builder-card__step-header">
+      <span class="builder-step-badge">02</span>
+      <div>
+        <h2>Lane Identity</h2>
+        <p>Name the lane and set its operational classification.</p>
+      </div>
+    </div>
+    <div class="form-grid form-grid--3col">
+      <label class="field">
+        <span>Lane Label <span class="field-required">*</span></span>
+        <input type="text" [(ngModel)]="laneDraft.label" placeholder="Lane 7" />
+      </label>
+      <label class="field">
+        <span>Shipment ID</span>
+        <input type="text" [(ngModel)]="laneDraft.shipmentId" placeholder="PLX-903311" />
+      </label>
+      <label class="field">
+        <span>Performance Score</span>
+        <input type="text" [(ngModel)]="laneDraft.score" placeholder="93%" />
+      </label>
+      <label class="field">
+        <span>Priority</span>
+        <select [(ngModel)]="laneDraft.priority">
+          <option *ngFor="let option of priorityOptions" [ngValue]="option">{{ option }}</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Lane Status</span>
+        <select [(ngModel)]="laneDraft.laneStatus">
+          <option *ngFor="let option of laneStatusOptions" [ngValue]="option">{{ option }}</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Risk Level</span>
+        <select [(ngModel)]="laneDraft.riskTag">
+          <option *ngFor="let option of laneRiskOptions" [ngValue]="option">{{ option }}</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <section class="builder-card">
+    <div class="builder-card__step-header">
+      <span class="builder-step-badge">03</span>
+      <div>
+        <h2>Route Design</h2>
+        <p>Configure transport segments between stops. Checkpoints are optional — a direct Manufacturer → Customer lane is valid.</p>
+      </div>
+    </div>
+
+    <div class="route-builder">
+      <div class="route-builder__node route-builder__node--origin">
+        <span class="route-builder__node-dot"></span>
+        <div class="route-builder__node-body">
+          <strong>{{ getOriginLabel() || 'Origin' }}</strong>
+          <span>{{ store.routeConfig().originSite || 'Manufacturer / Origin Site' }}</span>
+          <span *ngIf="builderDepartureDisplay()" class="route-time-tag route-time-tag--depart">⬆ Departs {{ builderDepartureDisplay() }}</span>
+        </div>
+      </div>
+
+      <ng-container *ngFor="let seg of builderSegments(); let i = index; trackBy: trackByIndex">
+        <div class="route-builder__segment">
+          <div class="route-builder__segment-header">
+            <span class="route-builder__segment-label">{{ getSegmentFromLabel(i) }} → {{ getSegmentToLabel(i) }}</span>
+          </div>
+          <div class="transport-type-picker transport-type-picker--compact">
+            <button *ngFor="let card of transportTypeCards" type="button"
+              class="transport-type-card transport-type-card--compact"
+              [class.transport-type-card--active]="seg.transportMode === card.id"
+              (click)="updateSegmentMode(i, card.id)">
+              <app-transport-icon [iconType]="card.icon" />
+              <span class="transport-type-card__label">{{ card.label }}</span>
+            </button>
+          </div>
+          <div class="form-grid form-grid--4col">
+            <label class="field">
+              <span>Carrier</span>
+              <input type="text" [value]="seg.carrier" (input)="updateSegmentField(i, 'carrier', $any($event.target).value)" placeholder="e.g. DHL Freight" />
+            </label>
+            <label class="field">
+              <span>Lead Time</span>
+              <input type="text" [value]="seg.leadTime" (input)="updateSegmentField(i, 'leadTime', $any($event.target).value)" placeholder="e.g. 8-10 Hours" />
+            </label>
+            <label class="field">
+              <span>Reliability</span>
+              <input type="text" [value]="seg.reliability" (input)="updateSegmentField(i, 'reliability', $any($event.target).value)" placeholder="e.g. 97%" />
+            </label>
+            <label class="field">
+              <span>Duration (hours)</span>
+              <input type="number" step="0.5" min="0" [value]="seg.durationHrs" (input)="updateSegmentField(i, 'durationHrs', $any($event.target).value)" placeholder="e.g. 10" />
+            </label>
+          </div>
+        </div>
+        <div *ngIf="builderArrivalTimes()[i]" class="route-arrival-tag">
+          <span class="route-arrival-tag__icon">⬇</span>
+          <span class="route-arrival-tag__label">Arrives</span>
+          <strong class="route-arrival-tag__time">{{ builderArrivalTimes()[i] }}</strong>
+        </div>
+
+        <div *ngIf="i < builderCheckpoints().length" class="route-builder__node route-builder__node--checkpoint">
+          <span class="route-builder__node-dot route-builder__node-dot--cp"></span>
+          <div class="route-builder__node-body route-builder__node-body--checkpoint">
+            <div class="autocomplete-field route-builder__cp-search">
+              <input type="text"
+                [value]="builderCheckpoints()[i].query"
+                (input)="setCheckpointQuery(i, $any($event.target).value)"
+                (focus)="openAutocomplete('cp-' + i)"
+                (blur)="closeAutocompleteDelayed()"
+                placeholder="Search checkpoint city or airport..." />
+              <div *ngIf="autocompleteKey() === ('cp-' + i) && autocompleteSuggestions().length" class="autocomplete-dropdown">
+                <button *ngFor="let loc of autocompleteSuggestions()" type="button" class="autocomplete-option" (mousedown)="selectCheckpointLoc(i, loc)">
+                  <span class="autocomplete-option__code">{{ loc.code }}</span>
+                  <span>{{ loc.city }}, {{ loc.country }}</span>
+                </button>
+              </div>
+              <div *ngIf="builderCheckpoints()[i].location" class="autocomplete-selected">
+                <span class="autocomplete-selected__code">{{ builderCheckpoints()[i].location!.code }}</span>
+                <span>{{ builderCheckpoints()[i].location!.city }}, {{ builderCheckpoints()[i].location!.country }}</span>
+              </div>
+            </div>
+            <label class="field">
+              <span>Temperature</span>
+              <select [value]="builderCheckpoints()[i].temperature" (change)="updateCheckpointField(i, 'temperature', $any($event.target).value)">
+                <option *ngFor="let option of temperatureOptions" [ngValue]="option">{{ option }}</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Certification</span>
+              <input type="text" [value]="builderCheckpoints()[i].certification" (input)="updateCheckpointField(i, 'certification', $any($event.target).value)" placeholder="GDP + IATA CEIV" />
+            </label>
+            <button type="button" class="checkpoint-remove-btn" (click)="removeBuilderCheckpoint(i)">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M6 6l8 8M14 6l-8 8" stroke-linecap="round" />
+              </svg>
+              Remove
+            </button>
+          </div>
+        </div>
+      </ng-container>
+
+      <div class="route-builder__node route-builder__node--destination">
+        <span class="route-builder__node-dot route-builder__node-dot--dest"></span>
+        <div class="route-builder__node-body">
+          <strong>{{ getDestLabel() || 'Destination' }}</strong>
+          <span>{{ store.routeConfig().destinationSite || 'Customer / Destination Site' }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="route-builder__footer">
+      <button type="button" class="button button--ghost" (click)="addBuilderCheckpoint()">+ Add Checkpoint</button>
+      <p *ngIf="builderCheckpoints().length === 0" class="route-builder__hint">No checkpoints — this will be a direct lane (Origin → Destination).</p>
+      <p *ngIf="builderCheckpoints().length > 0" class="route-builder__hint">{{ builderCheckpoints().length }} checkpoint{{ builderCheckpoints().length === 1 ? '' : 's' }} added.</p>
+    </div>
+  </section>
+
+  <article class="panel-card builder-map-card">
+    <div class="panel-card__header">
+      <div>
+        <p class="panel-card__eyebrow">Live Route Map</p>
+        <h2>{{ builderOriginLoc() ? (builderOriginLoc()!.city + ' → ' + (builderDestLoc()?.city ?? '…')) : 'Select origin to begin' }}</h2>
+      </div>
+      <div class="builder-map-hint" *ngIf="!builderOriginLoc()">
+        <span>Click a city on the map to set origin, then destination</span>
+      </div>
+    </div>
+    <app-supply-chain-map
+      [points]="builderMapPoints()"
+      [fitTrigger]="builderMapPoints()"
+      [interactiveHubs]="true"
+      (hubClick)="onHubClick($event)"
+    />
+  </article>
+
+  <section class="builder-card">
+    <div class="builder-card__step-header">
+      <span class="builder-step-badge">04</span>
+      <div>
+        <h2>Performance &amp; Summary</h2>
+        <p>Set transit targets, cost expectations, and describe the route purpose.</p>
+      </div>
+    </div>
+    <div class="form-grid form-grid--4col">
+      <label class="field">
+        <span>Duration Target</span>
+        <input type="text" [(ngModel)]="laneDraft.duration" placeholder="31.5 Hours" />
+      </label>
+    </div>
+    <label class="field" style="margin-top: 16px;">
+      <span>Lane Summary</span>
+      <textarea rows="3" [(ngModel)]="laneDraft.summary" placeholder="Describe the route purpose and operating posture for this lane..."></textarea>
+    </label>
+  </section>
+
+  <div class="builder-footer">
+    <p><span class="field-required">*</span> Required: Lane Label, Origin, Destination. Checkpoints are optional — a direct lane is valid.</p>
+    <div class="builder-footer__actions">
+      <button type="button" class="button button--ghost" (click)="goToAllLanes()">View All Lanes</button>
+      <button type="button" class="button button--primary" (click)="createLane()">
+        {{ builderMode() === 'add-to-group' ? 'Add Route to Lane' : 'Create Lane' }}
+      </button>
+    </div>
+  </div>
+
+</ng-container>

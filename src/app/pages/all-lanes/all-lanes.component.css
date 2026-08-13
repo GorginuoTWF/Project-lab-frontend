@@ -1,0 +1,227 @@
+:host {
+  display: grid;
+  gap: 20px;
+}
+
+.lanes-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.lanes-toolbar__stats {
+  display: flex;
+  gap: 32px;
+  flex-wrap: wrap;
+}
+
+.lane-group-list {
+  display: grid;
+  gap: 16px;
+}
+.lane-group-card {
+  padding: 22px;
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--good);
+  display: grid;
+  gap: 16px;
+}
+.lane-group-card--warning {
+  border-left-color: var(--warn);
+}
+.lane-group-card--danger {
+  border-left-color: var(--danger);
+}
+.lane-group-card--custom {
+  border-left-color: var(--accent);
+}
+
+.lane-group-card__header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.lane-group-card__badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+.group-status-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: var(--good-bg);
+  color: var(--good);
+}
+.group-status-chip--warning {
+  background: var(--warn-bg);
+  color: var(--warn);
+}
+.group-status-chip--danger {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.lane-group-card__name {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+  color: var(--text);
+}
+.lane-group-card__route-path {
+  margin: 0 0 4px;
+  color: var(--primary-strong);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.lane-group-card__description {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  max-width: 640px;
+  line-height: 1.5;
+}
+.lane-group-card__summary-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.lane-group-card__count {
+  color: var(--text-faint);
+  font-size: 0.82rem;
+  white-space: nowrap;
+}
+
+.lane-group-card__fallback-alert {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--warn-bg);
+  border: 1px solid rgba(217, 119, 6, 0.35);
+}
+.fallback-alert__icon {
+  color: var(--warn);
+  font-weight: 800;
+}
+.fallback-alert__body {
+  flex: 1;
+  display: grid;
+  gap: 2px;
+}
+.fallback-alert__body strong {
+  color: var(--warn);
+  font-size: 0.86rem;
+}
+.fallback-alert__body span {
+  color: var(--text-muted);
+  font-size: 0.84rem;
+}
+
+.lane-group-card__routes {
+  display: grid;
+  gap: 8px;
+}
+.lane-group-card__route-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+}
+.lane-group-card__route-row:hover {
+  border-color: var(--primary);
+}
+.lane-group-card__route-row--active {
+  border-color: var(--primary);
+  background: rgba(245, 165, 36, 0.08);
+}
+.lane-group-card__route-row--recommended {
+  border-color: var(--good);
+}
+.lane-group-card__route-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.route-role-badge {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: 6px;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+}
+.route-role-badge--primary {
+  background: rgba(245, 165, 36, 0.16);
+  color: var(--primary-strong);
+}
+.recommended-badge {
+  flex: none;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--good);
+}
+.lane-group-card__route-label {
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+.lane-group-card__route-title {
+  color: var(--text-faint);
+  font-size: 0.82rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lane-group-card__route-metrics {
+  display: flex;
+  gap: 16px;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+  .lanes-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lane-group-card__header {
+    flex-direction: column;
+  }
+  .lane-group-card__route-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .lane-group-card__route-metrics {
+    justify-content: space-between;
+  }
+}

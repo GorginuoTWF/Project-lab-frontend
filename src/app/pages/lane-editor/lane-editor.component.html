@@ -1,0 +1,228 @@
+<div class="page-header">
+  <div>
+    <h1>Lane Editor</h1>
+    <p>Select a lane, update its properties, and manage route checkpoints.</p>
+  </div>
+</div>
+
+<section class="builder-card">
+  <div class="builder-card__step-header">
+    <span class="builder-step-badge">01</span>
+    <div>
+      <h2>Select Lane</h2>
+      <p>Choose the lane you want to edit.</p>
+    </div>
+  </div>
+  <label class="field editor-lane-select-field">
+    <span>Lane</span>
+    <select [ngModel]="store.activeLaneId()" (ngModelChange)="selectLaneForEditing($event)">
+      <option *ngFor="let lane of store.laneVariants()" [ngValue]="lane.id">{{ lane.label }}{{ lane.isCustom ? ' (Custom)' : '' }}</option>
+    </select>
+  </label>
+  <div class="editor-lane-summary">
+    <div class="editor-lane-summary__stat"><span>Route</span><strong>{{ store.activeLane().title }}</strong></div>
+    <div class="editor-lane-summary__stat"><span>Score</span><strong>{{ store.activeLane().score }}</strong></div>
+    <div class="editor-lane-summary__stat"><span>Duration</span><strong>{{ store.activeLane().duration }}</strong></div>
+    <div class="editor-lane-summary__stat"><span>Status</span><strong>{{ store.activeLane().laneStatus ?? 'Active' }}</strong></div>
+    <div class="editor-lane-summary__stat"><span>Stops</span><strong>{{ store.activeLaneStops().length }}</strong></div>
+  </div>
+</section>
+
+<section class="builder-card">
+  <div class="builder-card__step-header">
+    <span class="builder-step-badge">02</span>
+    <div>
+      <h2>Lane Properties</h2>
+      <p>Edit the lane label, priority, status, and description.</p>
+    </div>
+  </div>
+  <div class="form-grid form-grid--3col">
+    <label class="field">
+      <span>Lane Label</span>
+      <input type="text" [ngModel]="editorProps().label" (ngModelChange)="patchEditorProps({ label: $event })" placeholder="Lane label" />
+    </label>
+    <label class="field">
+      <span>Priority</span>
+      <select [ngModel]="editorProps().priority" (ngModelChange)="patchEditorProps({ priority: $event })">
+        <option *ngFor="let option of priorityOptions" [ngValue]="option">{{ option }}</option>
+      </select>
+    </label>
+    <label class="field">
+      <span>Lane Status</span>
+      <select [ngModel]="editorProps().laneStatus" (ngModelChange)="patchEditorProps({ laneStatus: $event })">
+        <option *ngFor="let option of laneStatusOptions" [ngValue]="option">{{ option }}</option>
+      </select>
+    </label>
+    <label class="field field--full">
+      <span>Summary</span>
+      <textarea rows="2" [ngModel]="editorProps().summary" (ngModelChange)="patchEditorProps({ summary: $event })" placeholder="Lane description..."></textarea>
+    </label>
+  </div>
+  <div class="departure-row">
+    <label class="field">
+      <span>Departure Date</span>
+      <input type="date" [ngModel]="editorDepartureDate()" (ngModelChange)="editorDepartureDate.set($event)" [attr.min]="departureMinDate()" />
+    </label>
+    <label class="field">
+      <span>Departure Time</span>
+      <input type="time" [ngModel]="editorDepartureTime()" (ngModelChange)="editorDepartureTime.set($event)" [attr.min]="editorMinTime()" />
+    </label>
+  </div>
+  <div class="editor-save-row">
+    <button type="button" class="button button--primary" (click)="saveEditorProps()">Save Properties</button>
+  </div>
+</section>
+
+<section class="builder-card">
+  <div class="builder-card__step-header">
+    <span class="builder-step-badge">03</span>
+    <div>
+      <h2>Route Checkpoints</h2>
+      <p>Add, edit, or remove stops. Set transport mode, carrier, lead time, reliability, and risk per stop.</p>
+    </div>
+  </div>
+
+  <div class="editor-route-endpoints">
+    <div class="editor-route-endpoint"><span class="editor-route-endpoint__role">Origin</span><span class="editor-route-endpoint__value">{{ store.activeLaneStops()[0]?.location || '—' }}</span></div>
+    <div class="editor-route-endpoints__arrow" aria-hidden="true">→</div>
+    <div class="editor-route-endpoint"><span class="editor-route-endpoint__role">Destination</span><span class="editor-route-endpoint__value">{{ store.activeLaneStops()[store.activeLaneStops().length - 1]?.location || '—' }}</span></div>
+    <div class="editor-route-endpoints__count">{{ store.activeLaneStops().length }} stop{{ store.activeLaneStops().length !== 1 ? 's' : '' }}</div>
+  </div>
+
+  <div *ngIf="stopFormOpen()" class="inline-form">
+    <div class="inline-form__header">
+      <h3>{{ editingStopId() !== null ? 'Edit Stop' : 'Add New Stop' }}</h3>
+      <button type="button" class="text-link" (click)="cancelStopForm()">Cancel</button>
+    </div>
+    <div class="form-grid form-grid--3col">
+      <label class="field"><span>Stop Code</span><input type="text" [(ngModel)]="stopDraft.code" placeholder="e.g. FRA-HUB" /></label>
+      <label class="field"><span>Stop Name</span><input type="text" [(ngModel)]="stopDraft.name" placeholder="e.g. Frankfurt Airport" /></label>
+      <label class="field"><span>Location</span><input type="text" [(ngModel)]="stopDraft.location" placeholder="e.g. Frankfurt, Germany" /></label>
+      <label class="field">
+        <span>Transport Mode</span>
+        <select [(ngModel)]="stopDraft.type">
+          <option *ngFor="let option of transportModeOptions" [ngValue]="option">{{ option }}</option>
+        </select>
+      </label>
+      <label class="field"><span>Carrier / Operator</span><input type="text" [(ngModel)]="stopDraft.facility" placeholder="e.g. Lufthansa Cargo" /></label>
+      <label class="field"><span>Lead Time</span><input type="text" [(ngModel)]="stopDraft.leadTime" placeholder="e.g. 10-12 Hours" /></label>
+      <label class="field"><span>Reliability</span><input type="text" [(ngModel)]="stopDraft.reliability" placeholder="e.g. 96%" /></label>
+      <label class="field">
+        <span>Risk Level</span>
+        <select [(ngModel)]="stopDraft.riskTag">
+          <option *ngFor="let option of laneRiskOptions" [ngValue]="option">{{ option }}</option>
+        </select>
+      </label>
+      <label class="field">
+        <span>Temperature</span>
+        <select [(ngModel)]="stopDraft.temperature">
+          <option *ngFor="let option of temperatureOptions" [ngValue]="option">{{ option }}</option>
+        </select>
+      </label>
+      <label class="field"><span>Compliance / Cert</span><input type="text" [(ngModel)]="stopDraft.complianceStatus" placeholder="e.g. GDP + IATA CEIV" /></label>
+      <label class="field field--wide"><span>Stop Summary</span><textarea rows="2" [(ngModel)]="stopDraft.summary" placeholder="Describe this checkpoint's role in the lane."></textarea></label>
+      <label class="field field--wide"><span>Plan Notes (one per line: Label: Detail)</span><textarea rows="3" [(ngModel)]="stopDraft.planNotes" placeholder="Plan A - Air Freight: Company: DHL   Mode: Cold Chain   Certification: GDP"></textarea></label>
+    </div>
+    <div class="form-footer">
+      <button type="button" class="button button--primary" (click)="saveStop()">{{ editingStopId() !== null ? 'Save Changes' : 'Add Stop' }}</button>
+    </div>
+  </div>
+
+  <div *ngIf="!stopFormOpen()" class="section-action-row">
+    <button type="button" class="button button--ghost" (click)="beginAddStop()">+ Add Checkpoint</button>
+  </div>
+</section>
+
+<section class="timeline-stack">
+  <div class="timeline-stack__line" aria-hidden="true"></div>
+
+  <ng-container *ngFor="let stop of store.filteredLaneStops(); let i = index; trackBy: trackById">
+    <div *ngIf="i > 0" class="transport-connector">
+      <div class="transport-connector__card">
+        <app-transport-icon [iconType]="getTransportModeIconType(getFilteredStopAtIndex(i - 1)?.type ?? '')" />
+        <div class="transport-connector__info">
+          <span class="transport-connector__carrier">{{ getTransportCarrierFromStop(getFilteredStopAtIndex(i - 1)) }}</span>
+          <span class="transport-connector__mode">{{ getTransportModeLabel(getFilteredStopAtIndex(i - 1)?.type ?? '') }}</span>
+          <span class="transport-connector__time">{{ getFilteredStopAtIndex(i - 1)?.leadTime }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="timeline-item">
+      <article class="timeline-card" [class.timeline-card--focus]="store.highlightedOverviewStopId() === stop.id" [class.timeline-card--alert]="stop.riskTone !== 'positive'">
+        <div class="timeline-card__header">
+          <div class="timeline-card__title-block">
+            <span class="timeline-card__icon">{{ stop.code.slice(0, 2) }}</span>
+            <div><h2>{{ stop.name }}</h2><p>{{ stop.location }}</p></div>
+          </div>
+          <div class="timeline-card__header-right">
+            <span class="status-chip" [class.status-chip--warning]="stop.riskTone === 'warning'" [class.status-chip--danger]="stop.riskTone === 'negative'">{{ stop.riskTag }}</span>
+            <div class="card-actions">
+              <button type="button" class="table-action-btn" (click)="editStop(stop)">Edit</button>
+              <button type="button" class="table-action-btn table-action-btn--danger" (click)="deleteStop(stop.id)">Delete</button>
+            </div>
+          </div>
+        </div>
+        <div class="timeline-card__details">
+          <div><span>Mode</span><strong>{{ stop.type }}</strong></div>
+          <div><span>Temp</span><strong>{{ stop.temperature }}</strong></div>
+          <div><span>Certification</span><strong>{{ stop.complianceStatus }}</strong></div>
+          <div><span>Lead Time</span><strong>{{ stop.leadTime }}</strong></div>
+          <div *ngIf="editorArrivalTimes()[i]"><span>{{ i === 0 ? 'Departure' : 'Arrival' }}</span><strong class="arrival-time-value">{{ editorArrivalTimes()[i] }}</strong></div>
+        </div>
+        <div class="timeline-card__company"><span>Company</span><strong>{{ stop.facility }}</strong></div>
+        <p class="timeline-card__summary">{{ stop.summary }}</p>
+        <div *ngIf="stop.alertNote" class="alert-banner">{{ stop.alertNote }}</div>
+      </article>
+
+      <div class="timeline-item__plans">
+        <div class="timeline-card__plan-row">
+          <span class="plan-badge">Plan A</span>
+          <button type="button" class="text-link" (click)="togglePlan(stop.id)">{{ getPlanToggleLabel(stop) }}</button>
+        </div>
+        <div *ngIf="isPlanExpanded(stop.id)" class="alternative-list">
+          <article *ngFor="let item of stop.planItems" class="alternative-card">
+            <div class="alternative-card__body">
+              <div class="alternative-card__title-row"><span class="alternative-card__icon" aria-hidden="true"></span><h3>{{ item.label }}</h3></div>
+              <div class="alternative-card__details-grid">
+                <div><span>Company</span><strong>{{ getPlanItemCompany(item) }}</strong></div>
+                <div><span>Mode</span><strong>{{ getPlanItemMode(item) }}</strong></div>
+                <div><span>Certification</span><strong>{{ getPlanItemCertification(item) }}</strong></div>
+              </div>
+            </div>
+            <span class="status-chip" [class.status-chip--warning]="item.tone === 'warning'" [class.status-chip--danger]="item.tone === 'negative'">{{ item.status }}</span>
+          </article>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</section>
+
+<section id="lane-editor-map-section" class="bottom-grid">
+  <article class="panel-card map-card">
+    <div class="panel-card__header">
+      <div><p class="panel-card__eyebrow">Supply Chain Map</p><h2>{{ store.activeLane().title }}</h2></div>
+      <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'">{{ store.currentShipmentId() }}</span>
+    </div>
+    <app-supply-chain-map [points]="store.routeMapPoints()" [fitTrigger]="store.activeLaneId()" (markerClick)="store.selectStop($event)" />
+    <div class="map-card__legend">
+      <button *ngFor="let point of store.routeMapPoints()" type="button" class="map-card__legend-item" [class.map-card__legend-item--active]="point.isActive" (click)="store.selectStop(point.stopId)">
+        <span class="map-card__legend-dot" [class.map-card__legend-dot--warning]="point.tone === 'warning'" [class.map-card__legend-dot--danger]="point.tone === 'negative'"></span>
+        <div><strong>{{ point.code }}</strong><span>{{ point.location }}</span></div>
+      </button>
+    </div>
+  </article>
+
+  <article class="panel-card schedule-card">
+    <div class="panel-card__header">
+      <div><p class="panel-card__eyebrow">Transit Schedule</p><h2>{{ store.currentShipmentId() }}</h2></div>
+    </div>
+    <div class="schedule-list">
+      <article *ngFor="let entry of scheduleEntries()" class="schedule-row">
+        <span class="schedule-row__dot" [class.schedule-row__dot--warning]="entry.tone === 'warning'" [class.schedule-row__dot--danger]="entry.tone === 'negative'"></span>
+        <div class="schedule-row__body"><h3>{{ entry.name }}</h3><p>{{ entry.detail }}</p></div>
+        <div class="schedule-row__meta"><strong>{{ entry.timestamp }}</strong><span>{{ entry.status }}</span></div>
+      </article>
+    </div>
+  </article>
+</section>

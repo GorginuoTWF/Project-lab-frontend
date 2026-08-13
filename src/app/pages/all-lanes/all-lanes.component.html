@@ -1,0 +1,131 @@
+<div class="page-header">
+  <div>
+    <p class="page-eyebrow">Lane Management</p>
+    <h1>All Lanes</h1>
+    <p>Your complete logistics route directory. Browse, inspect, and manage every active and contingency lane across the network.</p>
+  </div>
+</div>
+
+<div class="lanes-toolbar">
+  <div class="lanes-toolbar__stats">
+    <div class="stat-pill"><span>Total Lanes</span><strong>{{ store.laneVariants().length }}</strong></div>
+    <div class="stat-pill"><span>Custom</span><strong>{{ store.customLaneCount() }}</strong></div>
+    <div class="stat-pill" [class.stat-pill--warning]="store.laneDirectoryMetrics()[2].tone !== 'positive'">
+      <span>Needs Attention</span><strong>{{ store.laneDirectoryMetrics()[2].value }}</strong>
+    </div>
+    <div class="stat-pill stat-pill--accent"><span>Active Lane</span><strong>{{ store.activeLane().label }}</strong></div>
+  </div>
+  <button type="button" class="button button--primary" (click)="goToLaneBuilder()">+ New Lane</button>
+</div>
+
+<div class="lane-group-list">
+  <article
+    *ngFor="let entry of store.laneGroupsWithRoutes()"
+    class="lane-group-card"
+    [class.lane-group-card--warning]="entry.groupStatus === 'warning'"
+    [class.lane-group-card--danger]="entry.groupStatus === 'disrupted'"
+  >
+    <div class="lane-group-card__header">
+      <div class="lane-group-card__title-area">
+        <div class="lane-group-card__badges">
+          <span class="group-status-chip"
+            [class.group-status-chip--healthy]="entry.groupStatus === 'healthy'"
+            [class.group-status-chip--warning]="entry.groupStatus === 'warning'"
+            [class.group-status-chip--danger]="entry.groupStatus === 'disrupted'"
+          >{{ entry.groupStatus === 'healthy' ? 'Healthy' : entry.groupStatus === 'warning' ? 'Warning' : 'Disrupted' }}</span>
+          <span *ngFor="let tag of entry.group.tags" class="lane-tag">{{ tag }}</span>
+        </div>
+        <h3 class="lane-group-card__name">{{ entry.group.label }}</h3>
+        <p class="lane-group-card__route-path">{{ entry.group.origin }} → {{ entry.group.destination }}</p>
+        <p class="lane-group-card__description">{{ entry.group.description }}</p>
+      </div>
+      <div class="lane-group-card__summary-meta">
+        <span class="lane-group-card__count">{{ entry.alternatives.length + 1 }} routes</span>
+        <button type="button" class="button button--primary button--sm" (click)="openLaneGroup(entry.group.id)">Open Group</button>
+      </div>
+    </div>
+
+    <div *ngIf="entry.recommended" class="lane-group-card__fallback-alert">
+      <span class="fallback-alert__icon">↑</span>
+      <div class="fallback-alert__body"><strong>Recommended Fallback</strong><span>{{ entry.recommended.label }} — {{ entry.recommended.duration }}</span></div>
+      <button type="button" class="button button--ghost button--sm" (click)="openLaneOverview(entry.recommended.id)">Load Route</button>
+    </div>
+
+    <div class="lane-group-card__routes">
+      <button type="button" class="lane-group-card__route-row"
+        [class.lane-group-card__route-row--active]="store.activeLaneId() === entry.primary.id"
+        [class.lane-group-card__route-row--warning]="entry.primary.tone === 'warning'"
+        [class.lane-group-card__route-row--danger]="entry.primary.tone === 'negative'"
+        (click)="openLaneOverview(entry.primary.id)"
+      >
+        <div class="lane-group-card__route-left">
+          <span class="route-role-badge route-role-badge--primary">Primary</span>
+          <span class="lane-group-card__route-label">{{ entry.primary.label }}</span>
+          <span class="lane-group-card__route-title">{{ entry.primary.title }}</span>
+        </div>
+        <div class="lane-group-card__route-metrics">
+          <span>{{ entry.primary.duration }}</span>
+          <span>{{ entry.primary.score }}</span>
+          <span>{{ store.getOnTimeForRoute(entry.primary.id) }} on-time</span>
+        </div>
+      </button>
+
+      <button *ngFor="let alt of entry.alternatives; let i = index" type="button" class="lane-group-card__route-row lane-group-card__route-row--alt"
+        [class.lane-group-card__route-row--active]="store.activeLaneId() === alt.id"
+        [class.lane-group-card__route-row--warning]="alt.tone === 'warning'"
+        [class.lane-group-card__route-row--recommended]="entry.recommended?.id === alt.id && entry.groupStatus !== 'healthy'"
+        (click)="openLaneOverview(alt.id)"
+      >
+        <div class="lane-group-card__route-left">
+          <span class="route-role-badge">{{ getAlternativeRoleLabel(i) }}</span>
+          <span *ngIf="entry.recommended?.id === alt.id && entry.groupStatus !== 'healthy'" class="recommended-badge">↑ Recommended</span>
+          <span class="lane-group-card__route-label">{{ alt.label }}</span>
+          <span class="lane-group-card__route-title">{{ alt.title }}</span>
+        </div>
+        <div class="lane-group-card__route-metrics">
+          <span>{{ alt.duration }}</span>
+          <span>{{ alt.score }}</span>
+          <span>{{ store.getOnTimeForRoute(alt.id) }} on-time</span>
+        </div>
+      </button>
+    </div>
+  </article>
+
+  <article *ngFor="let entry of store.customLaneAsGroups()" class="lane-group-card lane-group-card--custom"
+    [class.lane-group-card--warning]="entry.groupStatus === 'warning'"
+    [class.lane-group-card--danger]="entry.groupStatus === 'disrupted'"
+  >
+    <div class="lane-group-card__header">
+      <div class="lane-group-card__title-area">
+        <div class="lane-group-card__badges">
+          <span class="group-status-chip"
+            [class.group-status-chip--healthy]="entry.groupStatus === 'healthy'"
+            [class.group-status-chip--warning]="entry.groupStatus === 'warning'"
+            [class.group-status-chip--danger]="entry.groupStatus === 'disrupted'"
+          >{{ entry.groupStatus === 'healthy' ? 'Healthy' : entry.groupStatus === 'warning' ? 'Warning' : 'Disrupted' }}</span>
+          <span class="lane-tag lane-tag--custom">Custom</span>
+        </div>
+        <h3 class="lane-group-card__name">{{ entry.group.label }}</h3>
+        <p class="lane-group-card__route-path">{{ entry.group.origin }} → {{ entry.group.destination }}</p>
+      </div>
+      <div class="lane-group-card__summary-meta">
+        <button type="button" class="button button--ghost button--sm" (click)="openLaneGroup(entry.group.id)">View Lane</button>
+        <button type="button" class="button--danger-ghost button--sm" (click)="deleteCustomLane(entry.primary.id)">Remove</button>
+      </div>
+    </div>
+    <div class="lane-group-card__routes">
+      <button type="button" class="lane-group-card__route-row" [class.lane-group-card__route-row--active]="store.activeLaneId() === entry.primary.id" (click)="openLaneOverview(entry.primary.id)">
+        <div class="lane-group-card__route-left">
+          <span class="route-role-badge route-role-badge--primary">Primary</span>
+          <span class="lane-group-card__route-label">{{ entry.primary.label }}</span>
+          <span class="lane-group-card__route-title">{{ entry.primary.title }}</span>
+        </div>
+        <div class="lane-group-card__route-metrics"><span>{{ entry.primary.duration }}</span><span>{{ entry.primary.score }}</span></div>
+      </button>
+    </div>
+  </article>
+
+  <p *ngIf="store.laneGroupsWithRoutes().length === 0 && store.customLaneAsGroups().length === 0" class="empty-state-text">
+    No lane groups configured. Use Lane Builder to create a new route.
+  </p>
+</div>

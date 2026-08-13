@@ -1,0 +1,308 @@
+<div class="page-header">
+  <div>
+    <p class="page-eyebrow">Analytics &amp; Intelligence</p>
+    <h1>Lane Performance Analytics</h1>
+    <p>Unified risk intelligence, compliance monitoring, cost analysis, and operational performance across the entire network.</p>
+  </div>
+  <div class="page-actions">
+    <button type="button" class="button button--primary" (click)="exportAnalysis()">Export Analysis</button>
+  </div>
+</div>
+
+<section class="kpi-grid">
+  <article *ngFor="let metric of analysisKpis()" class="kpi-card"
+    [class.kpi-card--warning]="metric.tone === 'warning'"
+    [class.kpi-card--danger]="metric.tone === 'negative'"
+    [class.kpi-card--positive]="metric.tone === 'positive'"
+  >
+    <p class="kpi-card__label">{{ metric.label }}</p>
+    <h2 class="kpi-card__value">{{ metric.value }}</h2>
+    <span class="kpi-card__detail">{{ metric.detail }}</span>
+  </article>
+</section>
+
+<div class="analysis-lane-header" *ngIf="analysisActiveLane() as lane; else allLanesBanner">
+  <div class="analysis-lane-header__info">
+    <p class="panel-card__eyebrow">Analyzing Lane</p>
+    <h3>{{ lane.label }} — {{ lane.title }}</h3>
+    <p class="analysis-lane-header__summary">{{ lane.summary }}</p>
+  </div>
+  <div class="analysis-lane-header__health">
+    <div class="lane-health-score" [class.lane-health-score--good]="getLaneHealthTone() === 'positive'" [class.lane-health-score--warn]="getLaneHealthTone() === 'warning'" [class.lane-health-score--danger]="getLaneHealthTone() === 'negative'">
+      <span class="lane-health-score__num">{{ laneHealthScore() }}</span>
+      <span class="lane-health-score__label">Health Score</span>
+    </div>
+    <div class="lane-health-score__tag">{{ getLaneHealthLabel() }}</div>
+    <div class="lane-health-score__why" *ngIf="getWhyRecommended(lane)">{{ getWhyRecommended(lane) }}</div>
+  </div>
+</div>
+<ng-template #allLanesBanner>
+  <div class="analysis-all-banner">
+    <span>Showing <strong>network-wide</strong> risk profile across all {{ store.laneVariants().length }} lanes. Select a specific lane for detailed analysis.</span>
+  </div>
+</ng-template>
+
+<div class="analysis-filters">
+  <div class="chart-toggle">
+    <button type="button" class="chart-toggle__button" [class.chart-toggle__button--active]="isAnalysisRange('30d')" (click)="setAnalysisRange('30d')">30 Days</button>
+    <button type="button" class="chart-toggle__button" [class.chart-toggle__button--active]="isAnalysisRange('90d')" (click)="setAnalysisRange('90d')">90 Days</button>
+    <button type="button" class="chart-toggle__button" [class.chart-toggle__button--active]="isAnalysisRange('1y')" (click)="setAnalysisRange('1y')">1 Year</button>
+  </div>
+  <select class="filter-select" [ngModel]="analysisLaneFilter()" (ngModelChange)="setAnalysisLaneFilter($event)">
+    <option value="all">All Lanes</option>
+    <option *ngFor="let lane of store.laneVariants()" [value]="lane.id">{{ lane.label }} — {{ lane.title }}</option>
+  </select>
+</div>
+
+<section *ngIf="activeLaneRiskProfile() as prof" class="risk-breakdown-card">
+  <div class="risk-breakdown-card__header">
+    <div class="risk-breakdown-card__title-block">
+      <span class="risk-class-chip"
+        [class.risk-class-chip--low]="prof.riskClass === 'Low Risk'"
+        [class.risk-class-chip--medium]="prof.riskClass === 'Medium Risk'"
+        [class.risk-class-chip--high]="prof.riskClass === 'High Risk'"
+        [class.risk-class-chip--critical]="prof.riskClass === 'Critical Risk'"
+      >{{ prof.riskClass }}</span>
+      <span class="risk-breakdown-card__score">Risk Score <strong>{{ prof.riskScore.toFixed(1) }}</strong> / 10</span>
+    </div>
+    <span class="risk-breakdown-card__reliability">Avg. Reliability <strong>{{ prof.avgReliability }}%</strong> · <strong>{{ prof.backupCount }}</strong> backup route{{ prof.backupCount !== 1 ? 's' : '' }}</span>
+  </div>
+  <div class="risk-breakdown-card__factors">
+    <div class="risk-factor">
+      <span class="risk-factor__label">Transport Mode</span>
+      <div class="risk-factor__bar-wrap"><div class="risk-factor__bar" [style.width.%]="prof.modeRisk / 10 * 100" [class.risk-factor__bar--low]="prof.modeRisk <= 3" [class.risk-factor__bar--med]="prof.modeRisk > 3 && prof.modeRisk <= 6" [class.risk-factor__bar--high]="prof.modeRisk > 6"></div></div>
+      <span class="risk-factor__val">{{ prof.modeRisk.toFixed(1) }}</span>
+    </div>
+    <div class="risk-factor">
+      <span class="risk-factor__label">Checkpoint Complexity</span>
+      <div class="risk-factor__bar-wrap"><div class="risk-factor__bar" [style.width.%]="prof.complexityRisk / 3 * 100" [class.risk-factor__bar--low]="prof.complexityRisk <= 1" [class.risk-factor__bar--med]="prof.complexityRisk === 2" [class.risk-factor__bar--high]="prof.complexityRisk >= 3"></div></div>
+      <span class="risk-factor__val">+{{ prof.complexityRisk.toFixed(1) }}</span>
+    </div>
+    <div class="risk-factor">
+      <span class="risk-factor__label">Carrier Reliability</span>
+      <div class="risk-factor__bar-wrap"><div class="risk-factor__bar" [style.width.%]="prof.reliabilityRisk / 5 * 100" [class.risk-factor__bar--low]="prof.reliabilityRisk <= 1" [class.risk-factor__bar--med]="prof.reliabilityRisk > 1 && prof.reliabilityRisk <= 3" [class.risk-factor__bar--high]="prof.reliabilityRisk > 3"></div></div>
+      <span class="risk-factor__val">+{{ prof.reliabilityRisk.toFixed(1) }}</span>
+    </div>
+    <div class="risk-factor">
+      <span class="risk-factor__label">Route Length</span>
+      <div class="risk-factor__bar-wrap"><div class="risk-factor__bar" [style.width.%]="prof.lengthRisk / 2.5 * 100" [class.risk-factor__bar--low]="prof.lengthRisk <= 0.8" [class.risk-factor__bar--med]="prof.lengthRisk > 0.8 && prof.lengthRisk <= 1.8" [class.risk-factor__bar--high]="prof.lengthRisk > 1.8"></div></div>
+      <span class="risk-factor__val">+{{ prof.lengthRisk.toFixed(1) }}</span>
+    </div>
+    <div class="risk-factor">
+      <span class="risk-factor__label">Backup Availability</span>
+      <div class="risk-factor__bar-wrap"><div class="risk-factor__bar risk-factor__bar--benefit" [style.width.%]="absVal(prof.backupFactor) / 1.5 * 100"></div></div>
+      <span class="risk-factor__val" [class.risk-factor__val--benefit]="prof.backupFactor < 0">{{ prof.backupFactor > 0 ? '+' : '' }}{{ prof.backupFactor.toFixed(1) }}</span>
+    </div>
+  </div>
+</section>
+
+<section class="analysis-chart-grid">
+  <article class="panel-card chart-panel">
+    <div class="panel-card__header">
+      <div>
+        <p class="panel-card__eyebrow">Risk Score Over Time (1–10 Scale)</p>
+        <h2>{{ analysisRange() === '30d' ? 'Monthly risk profile' : analysisRange() === '90d' ? 'Quarterly risk profile' : 'Annual risk trajectory' }}</h2>
+      </div>
+      <span class="analysis-period-badge">{{ analysisRange() === '30d' ? 'Last 30 days' : analysisRange() === '90d' ? 'Last 90 days' : 'Last 12 months' }}</span>
+    </div>
+    <div class="chart-surface chart-surface--tall chart-surface--risk-scale">
+      <div class="risk-zone-axis" aria-hidden="true">
+        <span class="risk-zone-axis__label risk-zone-axis__label--high">7–10</span>
+        <span class="risk-zone-axis__label risk-zone-axis__label--med">4–6</span>
+        <span class="risk-zone-axis__label risk-zone-axis__label--low">1–3</span>
+      </div>
+      <div class="risk-zone-bands" aria-hidden="true">
+        <div class="risk-zone-band risk-zone-band--high"></div>
+        <div class="risk-zone-band risk-zone-band--med"></div>
+        <div class="risk-zone-band risk-zone-band--low"></div>
+      </div>
+      <svg viewBox="0 0 100 42" preserveAspectRatio="none" class="trend-chart" aria-hidden="true">
+        <path class="trend-chart__area" [attr.d]="riskAreaChartPath()" />
+        <path class="trend-chart__line" [attr.d]="riskChartPath()" />
+      </svg>
+      <div class="chart-labels"><span *ngFor="let label of analysisChartLabels()">{{ label }}</span></div>
+    </div>
+    <div class="risk-zone-legend" aria-label="Risk zone key">
+      <span class="risk-zone-pip risk-zone-pip--low"></span><span>1–3 Low</span>
+      <span class="risk-zone-pip risk-zone-pip--med"></span><span>4–6 Medium</span>
+      <span class="risk-zone-pip risk-zone-pip--high"></span><span>7–10 High</span>
+    </div>
+  </article>
+
+  <article class="panel-card">
+    <div class="panel-card__header"><div><p class="panel-card__eyebrow">Risk Status Distribution</p><h2>Current breakdown</h2></div></div>
+    <div class="status-breakdown">
+      <div class="stacked-bar" *ngIf="store.reportRows().length > 0">
+        <div *ngFor="let item of statusBreakdownItems()" class="stacked-bar__segment"
+          [class.stacked-bar__segment--positive]="item.tone === 'positive'"
+          [class.stacked-bar__segment--warning]="item.tone === 'warning'"
+          [class.stacked-bar__segment--danger]="item.tone === 'negative'"
+          [class.stacked-bar__segment--neutral]="item.tone === 'neutral'"
+          [style.width]="item.percentage + '%'"
+          [title]="item.label + ': ' + item.count"
+        ></div>
+      </div>
+      <div class="status-empty" *ngIf="store.reportRows().length === 0"><p>No risk events recorded yet.</p></div>
+      <div class="status-legend">
+        <div *ngFor="let item of statusBreakdownItems()" class="status-legend-row">
+          <span class="status-legend-dot" [class.status-legend-dot--positive]="item.tone === 'positive'" [class.status-legend-dot--warning]="item.tone === 'warning'" [class.status-legend-dot--danger]="item.tone === 'negative'"></span>
+          <span class="status-legend-name">{{ item.label }}</span>
+          <strong class="status-legend-count">{{ item.count }}</strong>
+          <span class="status-legend-pct">{{ item.percentage }}%</span>
+        </div>
+      </div>
+    </div>
+    <div class="analysis-sub-header"><p class="panel-card__eyebrow">Top Critical Risks</p><h2>Priority queue</h2></div>
+    <div class="risk-list">
+      <article *ngFor="let row of filteredReportRows().slice(0, 4)" class="risk-list__item">
+        <div><h3>{{ row.name }}</h3><p>{{ row.owner }}</p></div>
+        <span class="status-chip" [class.status-chip--warning]="row.varianceTone === 'warning'" [class.status-chip--danger]="row.varianceTone === 'negative'">{{ row.variance }}</span>
+      </article>
+      <p *ngIf="filteredReportRows().length === 0" class="empty-state-text">No risk events match the current filter.</p>
+    </div>
+  </article>
+</section>
+
+<section class="analysis-chart-grid analysis-chart-grid--lower">
+  <article class="panel-card">
+    <div class="panel-card__header">
+      <div><p class="panel-card__eyebrow">Route Health vs Risk Exposure</p><h2>Score vs Risk</h2></div>
+      <div class="scatter-axis-legend"><span>X = Score</span><span>Y = Risk 1–10</span></div>
+    </div>
+    <div class="scatter-chart-wrap">
+      <div class="scatter-y-axis" aria-hidden="true"><span>10</span><span>7</span><span>4</span><span>1</span></div>
+      <div class="scatter-plot">
+        <div class="scatter-zone scatter-zone--high" aria-hidden="true"><span class="scatter-zone__label">High Risk</span></div>
+        <div class="scatter-zone scatter-zone--med" aria-hidden="true"><span class="scatter-zone__label">Medium</span></div>
+        <div class="scatter-zone scatter-zone--low" aria-hidden="true"><span class="scatter-zone__label">Low Risk</span></div>
+        <div *ngFor="let pt of scoreVsRiskPoints()" class="scatter-dot"
+          [class.scatter-dot--warn]="pt.tone === 'warning'"
+          [class.scatter-dot--danger]="pt.tone === 'negative'"
+          [class.scatter-dot--active]="analysisLaneFilter() === pt.id"
+          [style.left]="pt.xPct + '%'"
+          [style.bottom]="pt.yPct + '%'"
+          [title]="pt.label + ' — Score: ' + pt.scoreNum.toFixed(0) + ' · Risk: ' + pt.riskNum + '/10'"
+          (click)="setAnalysisLaneFilter(pt.id)"
+        ><span class="scatter-dot__tooltip">{{ pt.label }}</span></div>
+      </div>
+      <div class="scatter-x-axis" aria-hidden="true"><span>70%</span><span>80%</span><span>90%</span><span>100%</span></div>
+    </div>
+  </article>
+
+  <article class="panel-card">
+    <div class="panel-card__header"><div><p class="panel-card__eyebrow">Route Comparison</p><h2>Primary vs Backup Route</h2></div></div>
+    <div *ngIf="primaryVsBackupData().length > 0; else noBackup" class="comparison-panel">
+      <div class="comparison-legend">
+        <span class="comparison-swatch comparison-swatch--primary"></span><span>{{ store.activeGroup()?.primary?.label ?? 'Primary' }}</span>
+        <span class="comparison-swatch comparison-swatch--backup"></span><span>{{ store.activeGroup()?.alternatives?.[0]?.label ?? 'Backup' }}</span>
+      </div>
+      <div *ngFor="let bar of primaryVsBackupData()" class="comparison-row">
+        <div class="comparison-row__label">
+          <span>{{ bar.metric }}</span>
+          <span class="comparison-row__better" *ngIf="bar.lowerIsBetter ? bar.primaryValue > bar.backupValue : bar.primaryValue < bar.backupValue">Backup better</span>
+          <span class="comparison-row__better comparison-row__better--primary" *ngIf="bar.lowerIsBetter ? bar.primaryValue < bar.backupValue : bar.primaryValue > bar.backupValue">Primary better</span>
+        </div>
+        <div class="comparison-bars">
+          <div class="comparison-bar-wrap"><div class="comparison-bar comparison-bar--primary" [style.width]="bar.primaryPct + '%'"></div><span class="comparison-bar__val">{{ bar.primaryValue.toFixed(bar.unit === '$' || bar.unit === 'h' ? 1 : 0) }}{{ bar.unit }}</span></div>
+          <div class="comparison-bar-wrap"><div class="comparison-bar comparison-bar--backup" [style.width]="bar.backupPct + '%'"></div><span class="comparison-bar__val">{{ bar.backupValue.toFixed(bar.unit === '$' || bar.unit === 'h' ? 1 : 0) }}{{ bar.unit }}</span></div>
+        </div>
+      </div>
+    </div>
+    <ng-template #noBackup><p class="empty-state-text">Select a lane group with backup routes to compare.</p></ng-template>
+  </article>
+</section>
+
+<section class="panel-card table-card">
+  <div class="panel-card__header">
+    <div><p class="panel-card__eyebrow">Lane Performance</p><h2>All active routes</h2></div>
+    <button type="button" class="button button--ghost" (click)="navigateToAllLanes()">View All Lanes</button>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Lane</th><th>Route</th><th>Score</th><th>Duration</th><th>Risk Level</th><th>Nodes</th><th>On-Time Rate</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let row of lanePerformanceRows()" class="data-table__row--clickable" (click)="setAnalysisLaneFilter(row.laneId)">
+          <td><strong>{{ row.label }}</strong></td>
+          <td class="table-route-cell">{{ row.title }}</td>
+          <td><span class="status-chip" [class.status-chip--warning]="row.tone === 'warning'" [class.status-chip--danger]="row.tone === 'negative'">{{ row.score }}</span></td>
+          <td>{{ row.duration }}</td>
+          <td><span class="risk-indicator" [class.risk-indicator--warning]="row.tone === 'warning'" [class.risk-indicator--danger]="row.tone === 'negative'">{{ row.riskLevel }}</span></td>
+          <td>{{ row.stops }}</td>
+          <td>{{ row.onTimeRate }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="analysis-lower-grid">
+  <article class="panel-card">
+    <div class="panel-card__header"><div><p class="panel-card__eyebrow">Route Health Analysis</p><h2>Route Health Score by Lane</h2></div></div>
+    <div class="bar-chart">
+      <div *ngFor="let bar of healthChartBars()" class="bar-row">
+        <div class="bar-row__header"><span class="bar-row__label" [title]="bar.label">{{ bar.label }}</span><span class="bar-row__value">{{ bar.detail }}</span></div>
+        <div class="bar-row__track"><div class="bar-row__fill" [class.bar-row__fill--warning]="bar.tone === 'warning'" [class.bar-row__fill--danger]="bar.tone === 'negative'" [style.width]="getBarWidth(bar) + '%'"></div></div>
+      </div>
+    </div>
+  </article>
+
+  <article class="panel-card alert-stack">
+    <div class="panel-card__header"><div><p class="panel-card__eyebrow">Escalations</p><h2>Immediate attention</h2></div></div>
+    <article *ngFor="let alert of analysisAlerts()" class="alert-card">
+      <span class="status-chip" [class.status-chip--warning]="alert.priority === 'medium'" [class.status-chip--danger]="alert.priority === 'high'">{{ alert.priority }}</span>
+      <h3>{{ alert.title }}</h3>
+      <p>{{ alert.detail }}</p>
+    </article>
+  </article>
+</section>
+
+<section class="panel-card table-card">
+  <div class="panel-card__header">
+    <div><p class="panel-card__eyebrow">Risk Events</p><h2>Mitigation tracker</h2></div>
+    <div class="table-header-actions">
+      <div class="chart-toggle">
+        <button type="button" class="chart-toggle__button" [class.chart-toggle__button--active]="reportViewMode() === 'updated'" (click)="applyReportViewMode('updated')">By Date</button>
+        <button type="button" class="chart-toggle__button" [class.chart-toggle__button--active]="reportViewMode() === 'status'" (click)="applyReportViewMode('status')">By Status</button>
+        <button type="button" class="chart-toggle__button" [class.chart-toggle__button--active]="reportViewMode() === 'owner'" (click)="applyReportViewMode('owner')">By Stage</button>
+      </div>
+      <button *ngIf="!reportFormOpen()" type="button" class="button button--ghost" (click)="beginAddReport()">+ Add Risk</button>
+    </div>
+  </div>
+
+  <div *ngIf="reportFormOpen()" class="inline-form">
+    <div class="inline-form__header">
+      <h3>{{ editingReportId() !== null ? 'Edit Risk Scenario' : 'Add Risk Scenario' }}</h3>
+      <button type="button" class="text-link" (click)="cancelReportForm()">Cancel</button>
+    </div>
+    <div class="form-grid">
+      <label class="field"><span>Scenario Name</span><input type="text" [(ngModel)]="reportDraft.name" placeholder="e.g. Port Strike Notification" /></label>
+      <label class="field"><span>Stage / Owner</span><input type="text" [(ngModel)]="reportDraft.owner" placeholder="e.g. Transport" /></label>
+      <label class="field"><span>Severity</span><select [(ngModel)]="reportDraft.variance"><option *ngFor="let option of varianceOptions" [ngValue]="option">{{ option }}</option></select></label>
+      <label class="field"><span>Status</span><select [(ngModel)]="reportDraft.status"><option *ngFor="let option of reportStatusOptions" [ngValue]="option">{{ option }}</option></select></label>
+      <label class="field"><span>Date</span><input type="date" [(ngModel)]="reportDraft.updatedOn" /></label>
+    </div>
+    <div class="form-footer">
+      <button type="button" class="button button--primary" (click)="saveReport()">{{ editingReportId() !== null ? 'Save Changes' : 'Add Risk Scenario' }}</button>
+    </div>
+  </div>
+
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead><tr><th>Risk Scenario</th><th>Stage</th><th>Severity</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead>
+      <tbody>
+        <tr *ngFor="let row of filteredReportRows()">
+          <td><strong>{{ row.name }}</strong></td>
+          <td>{{ row.owner }}</td>
+          <td><span class="status-chip" [class.status-chip--warning]="row.varianceTone === 'warning'" [class.status-chip--danger]="row.varianceTone === 'negative'">{{ row.variance }}</span></td>
+          <td>{{ row.status }}</td>
+          <td>{{ row.updatedLabel }}</td>
+          <td class="table-actions">
+            <button type="button" class="table-action-btn" (click)="editReport(row)">Edit</button>
+            <button type="button" class="table-action-btn table-action-btn--danger" (click)="deleteReport(row.id)">Delete</button>
+          </td>
+        </tr>
+        <tr *ngIf="filteredReportRows().length === 0"><td colspan="6" class="table-empty-cell">No risk events recorded. Use "+ Add Risk" to create the first entry.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>

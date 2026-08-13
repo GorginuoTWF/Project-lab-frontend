@@ -1,0 +1,181 @@
+<div class="overview-nav-bar">
+  <button type="button" class="overview-nav-bar__back" (click)="goToAllLanes()">← All Lane Groups</button>
+  <button type="button" class="button button--ghost button--sm" (click)="goToLaneBuilder()">+ Create Lane</button>
+</div>
+
+<ng-container *ngIf="store.activeGroup() as group">
+  <div *ngIf="group.issueText" class="group-alert-banner" [class.group-alert-banner--warning]="group.groupStatus === 'warning'" [class.group-alert-banner--danger]="group.groupStatus === 'disrupted'">
+    <div class="group-alert-banner__text"><strong>Primary Route Alert</strong><p>{{ group.issueText }}</p></div>
+    <div *ngIf="group.recommended" class="group-alert-banner__action">
+      <span>Recommended:</span>
+      <button type="button" class="text-link" (click)="selectRouteInGroup(group.recommended!.id)">Switch to {{ group.recommended.label }}</button>
+    </div>
+  </div>
+
+  <div class="route-hierarchy">
+    <div class="route-hierarchy__header">
+      <div><p class="route-hierarchy__eyebrow">{{ group.group.origin }} → {{ group.group.destination }}</p><h3 class="route-hierarchy__title">{{ group.group.label }}</h3></div>
+      <div class="route-hierarchy__tags">
+        <span *ngFor="let tag of group.group.tags" class="lane-tag">{{ tag }}</span>
+        <span class="route-hierarchy__count">{{ group.alternatives.length + 1 }} routes</span>
+      </div>
+    </div>
+
+    <div class="route-hierarchy__options">
+      <button type="button" class="route-option route-option--primary"
+        [class.route-option--active]="store.activeLaneId() === group.primary.id"
+        [class.route-option--warning]="group.primary.tone === 'warning'"
+        [class.route-option--danger]="group.primary.tone === 'negative'"
+        (click)="selectRouteInGroup(group.primary.id)"
+      >
+        <div class="route-option__role-row">
+          <span class="route-role-badge route-role-badge--primary">Primary</span>
+          <span *ngIf="group.groupStatus !== 'healthy'" class="group-status-dot" [class.group-status-dot--warning]="group.groupStatus === 'warning'" [class.group-status-dot--danger]="group.groupStatus === 'disrupted'"></span>
+        </div>
+        <strong class="route-option__label">{{ group.primary.label }}</strong>
+        <p class="route-option__title">{{ group.primary.title }}</p>
+        <div class="route-option__metrics">
+          <div class="route-option__metric"><span>Duration</span><strong>{{ group.primary.duration }}</strong></div>
+          <div class="route-option__metric"><span>Score</span><strong>{{ group.primary.score }}</strong></div>
+          <div class="route-option__metric"><span>On-Time</span><strong>{{ store.getOnTimeForRoute(group.primary.id) }}</strong></div>
+        </div>
+      </button>
+
+      <button *ngFor="let alt of group.alternatives; let i = index" type="button" class="route-option"
+        [class.route-option--active]="store.activeLaneId() === alt.id"
+        [class.route-option--recommended]="group.recommended?.id === alt.id && group.groupStatus !== 'healthy'"
+        [class.route-option--warning]="alt.tone === 'warning'"
+        (click)="selectRouteInGroup(alt.id)"
+      >
+        <div class="route-option__role-row">
+          <span class="route-role-badge">{{ i === 0 ? 'Backup Route' : i === 1 ? 'Emergency Route' : 'Alt ' + (i + 1) }}</span>
+          <span *ngIf="group.recommended?.id === alt.id && group.groupStatus !== 'healthy'" class="recommended-badge">↑ Recommended</span>
+        </div>
+        <strong class="route-option__label">{{ alt.label }}</strong>
+        <p class="route-option__title">{{ alt.title }}</p>
+        <div class="route-option__metrics">
+          <div class="route-option__metric"><span>Duration</span><strong>{{ alt.duration }}</strong></div>
+          <div class="route-option__metric"><span>Score</span><strong>{{ alt.score }}</strong></div>
+          <div class="route-option__metric"><span>On-Time</span><strong>{{ store.getOnTimeForRoute(alt.id) }}</strong></div>
+        </div>
+      </button>
+    </div>
+  </div>
+</ng-container>
+
+<section class="overview-summary">
+  <div class="overview-summary__header">
+    <div><p class="panel-card__eyebrow">Current Lane</p><h2>{{ store.activeLane().title }}</h2></div>
+    <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'" [class.status-chip--danger]="store.activeLane().tone === 'negative'">{{ store.currentLaneRiskLabel() }}</span>
+  </div>
+  <div class="overview-summary__stats">
+    <div><span>Temperature Control</span><strong>{{ store.routeConfig().temperature }}</strong></div>
+    <div><span>Lead Time</span><strong>{{ store.currentLaneDuration() }}</strong></div>
+    <div><span>Service Commitment</span><strong>{{ store.routeConfig().serviceLevel }}</strong></div>
+    <div><span>Certifications</span><strong>GDP / FDA</strong></div>
+    <div><span>Shipment ID</span><strong>{{ store.currentShipmentId() }}</strong></div>
+    <div><span>Score</span><strong>{{ store.activeLane().score }}</strong></div>
+  </div>
+</section>
+
+<section class="route-progress">
+  <button *ngFor="let stop of store.activeLaneStops(); trackBy: trackById" type="button" class="route-progress__step" [class.route-progress__step--active]="store.highlightedOverviewStopId() === stop.id" (click)="store.selectStop(stop.id)">
+    <span class="route-progress__dot" [class.route-progress__dot--warning]="stop.riskTone === 'warning'" [class.route-progress__dot--danger]="stop.riskTone === 'negative'"></span>
+    <strong>{{ stop.code }}</strong>
+    <span>{{ stop.name }}</span>
+  </button>
+</section>
+
+<section id="lane-overview-map-section" class="map-overview-grid">
+  <article class="panel-card map-card">
+    <div class="panel-card__header">
+      <div><p class="panel-card__eyebrow">Supply Chain Map</p><h2>{{ store.currentShipmentId() }}</h2></div>
+      <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'">{{ store.activeLane().score }}</span>
+    </div>
+    <app-supply-chain-map [points]="store.routeMapPoints()" [fitTrigger]="store.activeLaneId()" (markerClick)="store.selectStop($event)" />
+    <div class="map-card__legend">
+      <button *ngFor="let point of store.routeMapPoints()" type="button" class="map-card__legend-item" [class.map-card__legend-item--active]="point.isActive" (click)="store.selectStop(point.stopId)">
+        <span class="map-card__legend-dot" [class.map-card__legend-dot--warning]="point.tone === 'warning'" [class.map-card__legend-dot--danger]="point.tone === 'negative'"></span>
+        <div><strong>{{ point.code }}</strong><span>{{ point.kind === 'start' ? store.laneEndpoints().start : point.kind === 'destination' ? store.laneEndpoints().destination : point.location }}</span></div>
+      </button>
+    </div>
+  </article>
+
+  <article class="panel-card route-inspector">
+    <div class="panel-card__header">
+      <div><p class="panel-card__eyebrow">Selected Checkpoint</p><h2>{{ store.selectedStop()?.name }}</h2></div>
+      <span class="status-chip" [class.status-chip--warning]="store.selectedStop()?.riskTone === 'warning'" [class.status-chip--danger]="store.selectedStop()?.riskTone === 'negative'">{{ store.selectedStop()?.riskTag }}</span>
+    </div>
+    <p class="route-inspector__summary">{{ store.selectedStop()?.summary }}</p>
+    <div class="route-inspector__stats">
+      <div><span>Start Position</span><strong>{{ store.laneEndpoints().start }}</strong></div>
+      <div><span>Destination</span><strong>{{ store.laneEndpoints().destination }}</strong></div>
+      <div><span>Lead Time</span><strong>{{ store.selectedStop()?.leadTime }}</strong></div>
+      <div><span>Operator</span><strong>{{ store.selectedStop()?.facility }}</strong></div>
+    </div>
+    <div *ngIf="store.selectedStop()?.alertNote" class="alert-banner">{{ store.selectedStop()?.alertNote }}</div>
+    <div class="route-inspector__plans">
+      <article *ngFor="let item of store.selectedStopPlanItems()" class="alternative-card">
+        <div class="alternative-card__body">
+          <div class="alternative-card__title-row"><span class="alternative-card__icon" aria-hidden="true"></span><h3>{{ item.label }}</h3></div>
+          <div class="alternative-card__details-grid">
+            <div><span>Company</span><strong>{{ getPlanItemCompany(item) }}</strong></div>
+            <div><span>Mode</span><strong>{{ getPlanItemMode(item) }}</strong></div>
+            <div><span>Certification</span><strong>{{ getPlanItemCertification(item) }}</strong></div>
+          </div>
+        </div>
+        <span class="status-chip" [class.status-chip--warning]="item.tone === 'warning'" [class.status-chip--danger]="item.tone === 'negative'">{{ item.status }}</span>
+      </article>
+    </div>
+  </article>
+</section>
+
+<section class="timeline-stack timeline-stack--overview">
+  <div class="timeline-stack__line" aria-hidden="true"></div>
+
+  <ng-container *ngFor="let stop of store.activeLaneStops(); let i = index; trackBy: trackById">
+    <div *ngIf="i > 0" class="transport-flow-leg">
+      <div class="transport-flow-leg__card">
+        <div class="transport-flow-leg__icon-col">
+          <app-transport-icon [iconType]="getTransportModeIconType(getStopAtIndex(i - 1)?.type ?? '')" />
+          <span class="transport-flow-leg__mode-label">{{ getTransportModeLabel(getStopAtIndex(i - 1)?.type ?? '') }}</span>
+        </div>
+        <div class="transport-flow-leg__body">
+          <div class="transport-flow-leg__carrier">{{ getTransportCarrierForConnector(i - 1) }}</div>
+          <div class="transport-flow-leg__metrics">
+            <div class="transport-flow-leg__metric"><span>Est. Time</span><strong>{{ getStopAtIndex(i - 1)?.leadTime }}</strong></div>
+            <div class="transport-flow-leg__metric"><span>Reliability</span><strong>{{ getLegReliabilityDisplay(i - 1) }}</strong></div>
+            <div class="transport-flow-leg__metric">
+              <span>Risk</span>
+              <strong class="transport-flow-leg__risk" [class.transport-flow-leg__risk--warn]="getStopAtIndex(i - 1)?.riskTone === 'warning'" [class.transport-flow-leg__risk--danger]="getStopAtIndex(i - 1)?.riskTone === 'negative'">{{ getLegRiskLabel(i - 1) }}</strong>
+            </div>
+          </div>
+        </div>
+        <div class="transport-flow-leg__score-col">
+          <div class="risk-score-badge" [class.risk-score-badge--warn]="getStopAtIndex(i - 1)?.riskTone === 'warning'" [class.risk-score-badge--danger]="getStopAtIndex(i - 1)?.riskTone === 'negative'">
+            <span class="risk-score-badge__num">{{ getLegRiskScore(i - 1) }}</span><span class="risk-score-badge__denom">/10</span>
+          </div>
+          <span class="risk-score-badge__label">Risk Score</span>
+        </div>
+      </div>
+    </div>
+
+    <article class="timeline-card" [class.timeline-card--focus]="store.highlightedOverviewStopId() === stop.id" [class.timeline-card--alert]="stop.riskTone !== 'positive'">
+      <div class="timeline-card__header">
+        <div class="timeline-card__title-block">
+          <span class="timeline-card__icon">{{ stop.code.slice(0, 2) }}</span>
+          <div><h2>{{ stop.name }}</h2><p>{{ stop.location }}</p></div>
+        </div>
+        <span class="status-chip" [class.status-chip--warning]="stop.riskTone === 'warning'" [class.status-chip--danger]="stop.riskTone === 'negative'">{{ stop.riskTag }}</span>
+      </div>
+      <div class="timeline-card__details">
+        <div><span>Mode</span><strong>{{ stop.type }}</strong></div>
+        <div><span>Temp</span><strong>{{ stop.temperature }}</strong></div>
+        <div><span>Lead Time</span><strong>{{ stop.leadTime }}</strong></div>
+        <div><span>Top Cert</span><strong>{{ stop.complianceStatus }}</strong></div>
+      </div>
+      <div class="timeline-card__company"><span>Company</span><strong>{{ stop.facility }}</strong></div>
+      <div *ngIf="stop.alertNote" class="alert-banner">{{ stop.alertNote }}</div>
+    </article>
+  </ng-container>
+</section>

@@ -1,0 +1,355 @@
+// Shared domain types for the 4VISO portal. Extracted from the original
+// monolithic LaneBuilderComponent so both the workspace store and the
+// individual page components can depend on one canonical set of types.
+
+export type SectionKey = 'auth' | 'lane-builder' | 'lane-editor' | 'analysis' | 'lane-overview' | 'all-lanes';
+export type RiskTone = 'positive' | 'warning' | 'negative' | 'neutral';
+export type ToastTone = 'success' | 'warning' | 'info';
+export type ReportViewMode = 'default' | 'updated' | 'status' | 'owner';
+export type AnalysisRange = '30d' | '90d' | '1y';
+export type AuthMode = 'create' | 'login';
+export type LaneVariantId = string;
+export type LaneGroupId = string;
+export type MapPointKind = 'start' | 'waypoint' | 'destination';
+export type GroupStatus = 'healthy' | 'warning' | 'disrupted';
+export type BuilderMode = 'new-group' | 'add-to-group';
+
+export interface MapViewBox { x: number; y: number; w: number; h: number }
+export interface MapHub { code: string; city: string; country: string; px: number; py: number; loc: LogisticsLocation }
+
+export interface RouteConfig {
+  originLocation: string;
+  originSite: string;
+  destinationLocation: string;
+  destinationSite: string;
+  temperature: string;
+  serviceLevel: string;
+}
+
+export interface PlanItem {
+  label: string;
+  detail: string;
+  status: string;
+  tone: RiskTone;
+}
+
+export interface LaneStop {
+  id: number;
+  code: string;
+  name: string;
+  location: string;
+  type: string;
+  temperature: string;
+  complianceStatus: string;
+  riskTag: string;
+  riskTone: RiskTone;
+  leadTime: string;
+  laneLabel: string;
+  facility: string;
+  summary: string;
+  reliability?: string;
+  alertNote?: string;
+  planItems: PlanItem[];
+}
+
+export interface LaneStopDraft {
+  code: string;
+  name: string;
+  location: string;
+  type: string;
+  temperature: string;
+  complianceStatus: string;
+  riskTag: string;
+  leadTime: string;
+  laneLabel: string;
+  facility: string;
+  reliability: string;
+  summary: string;
+  planNotes: string;
+}
+
+export interface ReportRow {
+  id: number;
+  name: string;
+  owner: string;
+  status: string;
+  variance: string;
+  varianceTone: RiskTone;
+  updatedOn: string;
+  updatedLabel: string;
+}
+
+export interface ReportDraft {
+  name: string;
+  owner: string;
+  status: string;
+  variance: string;
+  updatedOn: string;
+}
+
+export interface MetricCard {
+  label: string;
+  value: string;
+  detail: string;
+  tone: RiskTone;
+}
+
+export interface AnalysisAlert {
+  title: string;
+  detail: string;
+  priority: 'high' | 'medium' | 'low';
+}
+
+export interface ToastMessage {
+  message: string;
+  tone: ToastTone;
+}
+
+export interface NavItem {
+  key: Exclude<SectionKey, 'auth'>;
+  label: string;
+}
+
+export interface AuthFeature {
+  title: string;
+  detail: string;
+}
+
+export interface PageMeta {
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+}
+
+export interface ScheduleEvent {
+  name: string;
+  detail: string;
+  status: string;
+  tone: RiskTone;
+  timestamp: string;
+}
+
+export interface AlternativeRoute {
+  laneId: LaneVariantId;
+  title: string;
+  detail: string;
+  duration: string;
+  score: string;
+  tone: RiskTone;
+  actionLabel: string;
+}
+
+export interface LaneVariant {
+  id: LaneVariantId;
+  label: string;
+  title: string;
+  shipmentId: string;
+  score: string;
+  duration: string;
+  tone: RiskTone;
+  summary: string;
+  stops: LaneStop[];
+  isCustom?: boolean;
+  groupId?: LaneGroupId;
+  priority?: string;
+  laneStatus?: string;
+}
+
+export interface LaneMapPoint {
+  stopId: number;
+  code: string;
+  label: string;
+  location: string;
+  x: number;
+  y: number;
+  tone: RiskTone;
+  kind: MapPointKind;
+  isActive: boolean;
+}
+
+export interface GeoCoordinate {
+  latitude: number;
+  longitude: number;
+}
+
+export type GeoJsonPosition = [number, number];
+export type GeoJsonLinearRing = GeoJsonPosition[];
+export type GeoJsonPolygonCoordinates = GeoJsonLinearRing[];
+
+export interface GeoJsonPolygonGeometry {
+  type: 'Polygon';
+  coordinates: GeoJsonPolygonCoordinates;
+}
+
+export interface GeoJsonMultiPolygonGeometry {
+  type: 'MultiPolygon';
+  coordinates: GeoJsonPolygonCoordinates[];
+}
+
+export type GeoJsonGeometry = GeoJsonPolygonGeometry | GeoJsonMultiPolygonGeometry;
+
+export interface GeoJsonFeatureCollection {
+  features?: Array<{
+    geometry?: GeoJsonGeometry | null;
+  }>;
+}
+
+export interface LaneDraft {
+  label: string;
+  viaCode: string;
+  viaName: string;
+  viaLocation: string;
+  transportMode: string;
+  checkpointTemperature: string;
+  checkpointCertification: string;
+  facility: string;
+  duration: string;
+  score: string;
+  summary: string;
+  riskTag: string;
+  shipmentId: string;
+  priority: string;
+  laneStatus: string;
+}
+
+export type LogisticsRegion = 'Europe' | 'North America' | 'South America' | 'Asia' | 'Middle East' | 'Africa' | 'Oceania';
+
+export interface LogisticsLocation {
+  city: string;
+  country: string;
+  region: LogisticsRegion;
+  code: string;
+  lat: number;
+  lon: number;
+  searchTerms: readonly string[];
+}
+
+export interface BuilderCheckpoint {
+  id: number;
+  query: string;
+  location: LogisticsLocation | null;
+  temperature: string;
+  certification: string;
+}
+
+export interface BuilderSegment {
+  id: number;
+  carrier: string;
+  transportMode: string;
+  leadTime: string;
+  riskScore: number;
+  reliability: string;
+  durationHrs: string;
+}
+
+export interface LanePerformanceRow {
+  laneId: LaneVariantId;
+  label: string;
+  title: string;
+  score: string;
+  duration: string;
+  stops: number;
+  riskLevel: string;
+  tone: RiskTone;
+  onTimeRate: string;
+}
+
+export interface BarChartEntry {
+  label: string;
+  value: number;
+  maxValue: number;
+  tone: RiskTone;
+  detail: string;
+}
+
+export interface TransportLeg {
+  carrier: string;
+  mode: string;
+  iconType: string;
+  estimatedTime: string;
+  riskScore: number;
+  riskLabel: string;
+  reliability: string;
+  riskTone: RiskTone;
+}
+
+export interface ScatterPoint {
+  id: string;
+  label: string;
+  scoreNum: number;
+  riskNum: number;
+  tone: RiskTone;
+  xPct: number;
+  yPct: number;
+}
+
+export interface RouteRiskProfile {
+  riskScore: number;        // 1–10 composite
+  healthScore: number;      // 0–100
+  riskClass: string;        // 'Low Risk' | 'Medium Risk' | 'High Risk' | 'Critical Risk'
+  tone: RiskTone;
+  modeRisk: number;         // transport mode contribution
+  complexityRisk: number;   // checkpoint count contribution
+  reliabilityRisk: number;  // carrier reliability contribution
+  lengthRisk: number;       // route length contribution
+  backupFactor: number;     // backup availability (can be negative)
+  avgReliability: number;   // weighted average reliability 0–100
+  backupCount: number;
+}
+
+export interface ComparisonBar {
+  metric: string;
+  primaryValue: number;
+  backupValue: number;
+  primaryLabel: string;
+  backupLabel: string;
+  unit: string;
+  lowerIsBetter: boolean;
+  primaryPct: number;
+  backupPct: number;
+}
+
+export interface StatusBreakdownItem {
+  label: string;
+  count: number;
+  percentage: number;
+  tone: RiskTone;
+}
+
+export interface LaneGroup {
+  id: LaneGroupId;
+  label: string;
+  description: string;
+  primaryRouteId: LaneVariantId;
+  alternativeRouteIds: readonly LaneVariantId[];
+  origin: string;
+  destination: string;
+  tags: readonly string[];
+}
+
+export interface LaneGroupEntry {
+  group: LaneGroup;
+  primary: LaneVariant;
+  alternatives: LaneVariant[];
+  groupStatus: GroupStatus;
+  recommended: LaneVariant | null;
+  issueText: string | null;
+}
+
+export interface CustomGroup {
+  id: string;
+  label: string;
+  origin: string;
+  destination: string;
+}
+
+export function cloneLaneStops(stops: LaneStop[]): LaneStop[] {
+  return stops.map((stop) => ({
+    ...stop,
+    planItems: stop.planItems.map((item) => ({ ...item })),
+  }));
+}
+
+export function cloneReports(rows: ReportRow[]): ReportRow[] {
+  return rows.map((row) => ({ ...row }));
+}

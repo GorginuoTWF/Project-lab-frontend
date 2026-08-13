@@ -38,6 +38,11 @@ yarn-error.log
 testem.log
 /typings
 __screenshots__/
+*.log
+
+# Stray/unrelated tooling (this is an Angular-only project)
+go.mod
+go.sum
 
 # System files
 .DS_Store

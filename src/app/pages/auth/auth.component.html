@@ -1,0 +1,69 @@
+<div class="auth-shell">
+  <section class="auth-hero">
+    <img class="brand-image" src="4viso-logo.png" alt="4VISO" />
+
+    <div class="auth-hero__copy">
+      <span class="eyebrow-pill">Risk Intelligence Portal</span>
+      <h1>Secure Risk Assessment for the Modern Enterprise.</h1>
+      <p>Advanced portal for enterprise risk management, data integrity, and compliance monitoring.</p>
+
+      <div class="auth-feature-grid">
+        <article *ngFor="let feature of authFeatures" class="auth-feature-card">
+          <span class="auth-feature-card__icon"></span>
+          <div>
+            <h2>{{ feature.title }}</h2>
+            <p>{{ feature.detail }}</p>
+          </div>
+        </article>
+      </div>
+    </div>
+
+    <div class="auth-orb auth-orb--amber"></div>
+    <div class="auth-orb auth-orb--sky"></div>
+
+    <p class="auth-footer-copy">Copyright 2026 4VISO Solutions Inc. All rights reserved.</p>
+  </section>
+
+  <section class="auth-panel">
+    <div class="auth-card">
+      <div>
+        <h2>{{ authMode() === 'create' ? 'Create an account' : 'Welcome back' }}</h2>
+        <p>Enter your credentials to access the risk portal.</p>
+      </div>
+
+      <label *ngIf="authMode() === 'create'" class="field">
+        <span>Full name</span>
+        <input type="text" [(ngModel)]="authForm.name" placeholder="Operations Lead" />
+      </label>
+
+      <label class="field">
+        <span>Email address</span>
+        <input type="email" [(ngModel)]="authForm.email" placeholder="name@company.com" />
+      </label>
+
+      <label class="field">
+        <span>Password</span>
+        <input type="password" [(ngModel)]="authForm.password" placeholder="Enter your password (min. 6 characters)" />
+      </label>
+
+      <div class="auth-card__row">
+        <label class="checkbox-field">
+          <input type="checkbox" [(ngModel)]="authForm.remember" />
+          <span>Remember me</span>
+        </label>
+      </div>
+
+      <button type="button" class="button button--primary button--block" (click)="enterPortal()">
+        {{ authMode() === 'create' ? 'Sign up for an account' : 'Login to Portal' }}
+      </button>
+
+      <button type="button" class="button button--ghost button--block" (click)="toggleAuthMode()">
+        {{ authMode() === 'create' ? 'Already have an account? Login' : 'Need an account? Sign up' }}
+      </button>
+
+      <p class="auth-card__note">
+        This is a demo login — it does not call a real backend. See the project README for details.
+      </p>
+    </div>
+  </section>
+</div>

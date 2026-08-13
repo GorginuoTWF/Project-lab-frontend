@@ -1,0 +1,191 @@
+import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
+import { buildMapPath, MapGeometryService, projectCoordinate } from '../../core/map-geometry.service';
+import { LOGISTICS_LOCATIONS } from '../../core/demo-data';
+import { LaneMapPoint, MapHub, MapViewBox } from '../../core/models';
+
+const FULL_WORLD: MapViewBox = { x: 0, y: 0, w: 360, h: 220 };
+
+/**
+ * The interactive supply-chain SVG map: world outline, background hub dots,
+ * a route line with markers, and pan/zoom/fit controls. Previously this
+ * ~120-line SVG block (plus its pan/zoom/fit handlers) was duplicated nearly
+ * verbatim across the Lane Builder, Lane Editor, and Lane Overview sections
+ * of the old monolithic component — this is that logic, written once.
+ *
+ * `fitTrigger` controls when the map auto-fits to `points`: it re-fits
+ * whenever this value changes by reference/equality. Pass `points()` itself
+ * to auto-fit on every point change (used by Lane Builder, where the point
+ * set only changes when origin/destination/checkpoints change), or a
+ * narrower value like the active lane id (used by Lane Editor/Overview, so
+ * unrelated stop edits don't yank the viewport away from the user).
+ */
+@Component({
+  selector: 'app-supply-chain-map',
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: './supply-chain-map.component.html',
+  styleUrls: ['./supply-chain-map.component.css'],
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class SupplyChainMapComponent {
+  private readonly mapGeometry = inject(MapGeometryService);
+
+  readonly points = input<LaneMapPoint[]>([]);
+  readonly fitTrigger = input<unknown>(undefined);
+  readonly highlightHubCodes = input<readonly string[]>([]);
+  readonly interactiveHubs = input(false);
+
+  readonly hubClick = output<MapHub>();
+  readonly markerClick = output<number>();
+
+  private readonly svgRef = viewChild<ElementRef<SVGSVGElement>>('mapSvg');
+
+  readonly landPaths = this.mapGeometry.landPaths;
+  readonly countryPaths = this.mapGeometry.countryPaths;
+
+  readonly viewBox = signal<MapViewBox>({ ...FULL_WORLD });
+  private dragOrigin: { mouseX: number; mouseY: number; vbX: number; vbY: number } | null = null;
+
+  readonly viewBoxStr = computed(() => {
+    const v = this.viewBox();
+    return `${v.x.toFixed(2)} ${v.y.toFixed(2)} ${v.w.toFixed(2)} ${v.h.toFixed(2)}`;
+  });
+  readonly labelSize = computed(() => ((this.viewBox().w / FULL_WORLD.w) * 3.0).toFixed(2));
+  readonly markerR = computed(() => ((this.viewBox().w / FULL_WORLD.w) * 2.2).toFixed(2));
+  readonly hubR = computed(() => ((this.viewBox().w / FULL_WORLD.w) * 1.1).toFixed(2));
+  readonly strokeW = computed(() => ((this.viewBox().w / FULL_WORLD.w) * 0.9).toFixed(2));
+
+  readonly mapPathD = computed(() => buildMapPath(this.points()));
+
+  private readonly allHubs = computed<MapHub[]>(() =>
+    LOGISTICS_LOCATIONS.map((loc) => {
+      const p = projectCoordinate({ latitude: loc.lat, longitude: loc.lon });
+      return { code: loc.code, city: loc.city, country: loc.country, px: p.x, py: p.y, loc };
+    }),
+  );
+
+  readonly visibleHubs = computed<MapHub[]>(() => {
+    const v = this.viewBox();
+    const pad = v.w * 0.15;
+    const routeCodes = new Set(this.points().map((p) => p.code));
+    const highlighted = new Set(this.highlightHubCodes());
+    const zoom = FULL_WORLD.w / v.w;
+    return this.allHubs().filter((hub) => {
+      const inView = hub.px >= v.x - pad && hub.px <= v.x + v.w + pad && hub.py >= v.y - pad && hub.py <= v.y + v.h + pad;
+      if (!inView) return false;
+      if (routeCodes.has(hub.code) || highlighted.has(hub.code)) return true;
+      return zoom >= 1.8;
+    });
+  });
+
+  constructor() {
+    this.mapGeometry.ensureLoaded();
+    // Automation: re-fit whenever the caller-supplied trigger changes,
+    // instead of requiring a manual "Fit Route" click every time.
+    effect(() => {
+      this.fitTrigger();
+      this.fitToPoints(this.points());
+    });
+  }
+
+  isRouteStop(code: string): boolean {
+    return this.points().some((p) => p.code === code);
+  }
+
+  isHighlighted(code: string): boolean {
+    return this.highlightHubCodes().includes(code);
+  }
+
+  onHubClick(hub: MapHub, event: Event): void {
+    event.stopPropagation();
+    if (this.interactiveHubs()) this.hubClick.emit(hub);
+  }
+
+  onMarkerClick(stopId: number): void {
+    this.markerClick.emit(stopId);
+  }
+
+  onWheel(event: WheelEvent): void {
+    event.preventDefault();
+    const svgEl = this.svgRef()?.nativeElement;
+    if (!svgEl) return;
+    const rect = svgEl.getBoundingClientRect();
+    const v = this.viewBox();
+    const scaleX = v.w / rect.width;
+    const scaleY = v.h / rect.height;
+    const mx = v.x + (event.clientX - rect.left) * scaleX;
+    const my = v.y + (event.clientY - rect.top) * scaleY;
+    const factor = event.deltaY > 0 ? 1.18 : 0.85;
+    const newW = Math.min(FULL_WORLD.w, Math.max(12, v.w * factor));
+    const newH = Math.min(FULL_WORLD.h, Math.max(7.3, v.h * factor));
+    const newX = Math.max(0, Math.min(FULL_WORLD.w - newW, mx - (mx - v.x) * (newW / v.w)));
+    const newY = Math.max(0, Math.min(FULL_WORLD.h - newH, my - (my - v.y) * (newH / v.h)));
+    this.viewBox.set({ x: newX, y: newY, w: newW, h: newH });
+  }
+
+  onMouseDown(event: MouseEvent): void {
+    if (event.button !== 0) return;
+    const v = this.viewBox();
+    this.dragOrigin = { mouseX: event.clientX, mouseY: event.clientY, vbX: v.x, vbY: v.y };
+  }
+
+  onMouseMove(event: MouseEvent): void {
+    if (!this.dragOrigin) return;
+    const svgEl = this.svgRef()?.nativeElement;
+    if (!svgEl) return;
+    const rect = svgEl.getBoundingClientRect();
+    const v = this.viewBox();
+    const scaleX = v.w / rect.width;
+    const scaleY = v.h / rect.height;
+    const dx = (event.clientX - this.dragOrigin.mouseX) * scaleX;
+    const dy = (event.clientY - this.dragOrigin.mouseY) * scaleY;
+    const newX = Math.max(0, Math.min(FULL_WORLD.w - v.w, this.dragOrigin.vbX - dx));
+    const newY = Math.max(0, Math.min(FULL_WORLD.h - v.h, this.dragOrigin.vbY - dy));
+    this.viewBox.set({ x: newX, y: newY, w: v.w, h: v.h });
+  }
+
+  onMouseUp(): void {
+    this.dragOrigin = null;
+  }
+
+  zoomIn(): void {
+    const v = this.viewBox();
+    const cx = v.x + v.w / 2, cy = v.y + v.h / 2;
+    const newW = Math.max(12, v.w * 0.75), newH = Math.max(7.3, v.h * 0.75);
+    this.viewBox.set({ x: Math.max(0, cx - newW / 2), y: Math.max(0, cy - newH / 2), w: newW, h: newH });
+  }
+
+  zoomOut(): void {
+    const v = this.viewBox();
+    const cx = v.x + v.w / 2, cy = v.y + v.h / 2;
+    const newW = Math.min(FULL_WORLD.w, v.w * 1.33), newH = Math.min(FULL_WORLD.h, v.h * 1.33);
+    this.viewBox.set({ x: Math.max(0, Math.min(FULL_WORLD.w - newW, cx - newW / 2)), y: Math.max(0, Math.min(FULL_WORLD.h - newH, cy - newH / 2)), w: newW, h: newH });
+  }
+
+  fitNow(): void {
+    this.fitToPoints(this.points());
+  }
+
+  markerTextY(cy: number): string {
+    return (cy - parseFloat(this.markerR()) * 3.2).toFixed(2);
+  }
+
+  hubTextY(cy: number): string {
+    return (cy - parseFloat(this.hubR()) * 4.0).toFixed(2);
+  }
+
+  private fitToPoints(points: LaneMapPoint[]): void {
+    if (!points.length) { this.viewBox.set({ ...FULL_WORLD }); return; }
+    const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+    const minX = Math.min(...xs), maxX = Math.max(...xs);
+    const minY = Math.min(...ys), maxY = Math.max(...ys);
+    const rX = Math.max(maxX - minX, 18), rY = Math.max(maxY - minY, 11);
+    const padX = rX * 0.45, padY = rY * 0.45;
+    const x = Math.max(0, minX - padX);
+    const y = Math.max(0, minY - padY);
+    const w = Math.min(FULL_WORLD.w - x, rX + padX * 2);
+    const h = Math.min(FULL_WORLD.h - y, rY + padY * 2);
+    this.viewBox.set({ x, y, w, h });
+  }
+}

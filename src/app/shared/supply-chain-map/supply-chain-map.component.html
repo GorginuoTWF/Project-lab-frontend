@@ -1,0 +1,48 @@
+<div class="map-art">
+  <svg #mapSvg
+    [attr.viewBox]="viewBoxStr()"
+    class="map-svg"
+    (wheel)="onWheel($event)"
+    (mousedown)="onMouseDown($event)"
+    (mousemove)="onMouseMove($event)"
+    (mouseup)="onMouseUp()"
+    (mouseleave)="onMouseUp()"
+  >
+    <rect x="0" y="0" width="360" height="220" class="map-ocean" />
+    <g class="map-land-layer">
+      <path *ngFor="let path of landPaths()" class="map-land" [attr.d]="path" />
+    </g>
+    <g class="map-country-layer">
+      <path *ngFor="let path of countryPaths()" class="map-country-boundary" [attr.d]="path" />
+    </g>
+    <g class="map-hubs-layer">
+      <g *ngFor="let hub of visibleHubs()"
+         class="map-hub"
+         [class.map-hub--selected]="isRouteStop(hub.code) || isHighlighted(hub.code)"
+         [class.map-hub--interactive]="interactiveHubs()"
+         (click)="onHubClick(hub, $event)"
+      >
+        <circle [attr.cx]="hub.px" [attr.cy]="hub.py" [attr.r]="hubR()" />
+        <text [attr.x]="hub.px" [attr.y]="hubTextY(hub.py)" [attr.font-size]="labelSize()">{{ hub.city }}</text>
+      </g>
+    </g>
+    <path *ngIf="mapPathD()" class="map-route" [attr.d]="mapPathD()" [style.stroke-width]="strokeW()" />
+    <g *ngFor="let point of points()"
+       class="map-marker"
+       [class.map-marker--origin]="point.kind === 'start'"
+       [class.map-marker--destination]="point.kind === 'destination'"
+       [class.map-marker--warning]="point.tone === 'warning'"
+       [class.map-marker--danger]="point.tone === 'negative'"
+       [class.map-marker--active]="point.isActive"
+       (click)="onMarkerClick(point.stopId)"
+    >
+      <circle [attr.cx]="point.x" [attr.cy]="point.y" [attr.r]="markerR()" />
+      <text [attr.x]="point.x" [attr.y]="markerTextY(point.y)" [attr.font-size]="labelSize()">{{ point.label }}</text>
+    </g>
+  </svg>
+  <div class="map-controls" aria-hidden="true">
+    <button type="button" class="map-ctrl-btn" (click)="zoomIn()" title="Zoom in">+</button>
+    <button type="button" class="map-ctrl-btn" (click)="zoomOut()" title="Zoom out">−</button>
+    <button type="button" class="map-ctrl-btn map-ctrl-btn--fit" (click)="fitNow()" title="Fit route">⊙</button>
+  </div>
+</div>
