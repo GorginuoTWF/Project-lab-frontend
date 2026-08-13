@@ -66,13 +66,25 @@
 <section class="overview-summary">
   <div class="overview-summary__header">
     <div><p class="panel-card__eyebrow">Current Lane</p><h2>{{ store.activeLane().title }}</h2></div>
-    <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'" [class.status-chip--danger]="store.activeLane().tone === 'negative'">{{ store.currentLaneRiskLabel() }}</span>
+    <div class="timeline-card__risk-badge">
+      <span class="timeline-card__risk-badge-label">Operational risk</span>
+      <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'" [class.status-chip--danger]="store.activeLane().tone === 'negative'">{{ store.currentLaneRiskLabel() }}</span>
+    </div>
   </div>
   <div class="overview-summary__stats">
     <div><span>Temperature Control</span><strong>{{ store.routeConfig().temperature }}</strong></div>
     <div><span>Lead Time</span><strong>{{ store.currentLaneDuration() }}</strong></div>
     <div><span>Service Commitment</span><strong>{{ store.routeConfig().serviceLevel }}</strong></div>
-    <div><span>Certifications</span><strong>GDP / FDA</strong></div>
+    <div>
+      <span>Compliance</span>
+      <strong *ngIf="!complianceLaneIdKnown()">
+        Not evaluated — <a (click)="goToLaneBuilder()">run Evaluate Compliance</a>
+      </strong>
+      <strong *ngIf="complianceLaneIdKnown() && complianceLoading()">Loading…</strong>
+      <strong *ngIf="complianceLaneIdKnown() && !complianceLoading() && laneComplianceSummary() as summary">
+        {{ summary.closedCount }}/{{ summary.assessedCount }} stops closed<ng-container *ngIf="summary.gapCount > 0"> · {{ summary.gapCount }} gap{{ summary.gapCount === 1 ? '' : 's' }}</ng-container>
+      </strong>
+    </div>
     <div><span>Shipment ID</span><strong>{{ store.currentShipmentId() }}</strong></div>
     <div><span>Score</span><strong>{{ store.activeLane().score }}</strong></div>
   </div>
@@ -166,13 +178,42 @@
           <span class="timeline-card__icon">{{ stop.code.slice(0, 2) }}</span>
           <div><h2>{{ stop.name }}</h2><p>{{ stop.location }}</p></div>
         </div>
-        <span class="status-chip" [class.status-chip--warning]="stop.riskTone === 'warning'" [class.status-chip--danger]="stop.riskTone === 'negative'">{{ stop.riskTag }}</span>
+        <div class="timeline-card__risk-badge">
+          <span class="timeline-card__risk-badge-label">Operational risk</span>
+          <span class="status-chip" [class.status-chip--warning]="stop.riskTone === 'warning'" [class.status-chip--danger]="stop.riskTone === 'negative'">{{ stop.riskTag }}</span>
+        </div>
       </div>
       <div class="timeline-card__details">
         <div><span>Mode</span><strong>{{ stop.type }}</strong></div>
         <div><span>Temp</span><strong>{{ stop.temperature }}</strong></div>
         <div><span>Lead Time</span><strong>{{ stop.leadTime }}</strong></div>
-        <div><span>Top Cert</span><strong>{{ stop.complianceStatus }}</strong></div>
+        <div class="timeline-card__cert-cell">
+          <span>Certifications</span>
+          <ng-container [ngSwitch]="stopComplianceState(stop).kind">
+            <strong *ngSwitchCase="'not-evaluated'" class="cert-status-empty">
+              Not evaluated — <a (click)="goToLaneBuilder()">run Evaluate Compliance</a>
+            </strong>
+            <strong *ngSwitchCase="'loading'" class="cert-status-empty">Loading…</strong>
+            <strong *ngSwitchCase="'error'" class="cert-status-empty">Could not load status</strong>
+            <strong *ngSwitchCase="'no-company'" class="cert-status-empty">No company assigned when last evaluated</strong>
+            <strong *ngSwitchCase="'no-requirements'" class="cert-status-empty">No certifications required</strong>
+            <div *ngSwitchCase="'assessed'" class="cert-status-list">
+              <div *ngFor="let cell of asAssessedCells(stopComplianceState(stop))" class="cert-status-row">
+                <span class="status-chip status-chip--sm" [class]="'status-chip--' + cell.status">
+                  {{ complianceStatusIcon[cell.status] }} {{ cell.certification_code }}
+                </span>
+                <span *ngIf="cell.expires_at" class="cert-status-expiry">exp {{ cell.expires_at }}</span>
+                <span
+                  class="cert-doc-indicator"
+                  [class.cert-doc-indicator--present]="cell.has_document"
+                  [title]="cell.has_document ? 'Document on file' : 'No document on file'"
+                >
+                  {{ cell.has_document ? 'Doc' : 'No doc' }}
+                </span>
+              </div>
+            </div>
+          </ng-container>
+        </div>
       </div>
       <div class="timeline-card__company"><span>Company</span><strong>{{ stop.facility }}</strong></div>
       <div *ngIf="stop.alertNote" class="alert-banner">{{ stop.alertNote }}</div>

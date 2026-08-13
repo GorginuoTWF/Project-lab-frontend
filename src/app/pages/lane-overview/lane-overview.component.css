@@ -431,3 +431,71 @@
     align-items: stretch;
   }
 }
+
+/* ── Stage 4: real per-stop certification status, replacing the old
+   decorative "Top Cert" field, plus an explicit operational-risk label so
+   the stop card's risk chip doesn't read as a compliance verdict. */
+
+.timeline-card__risk-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+.timeline-card__risk-badge-label {
+  font-size: 0.65rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+
+.timeline-card__cert-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cert-status-empty {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.cert-status-empty a {
+  color: var(--primary-strong);
+  cursor: pointer;
+}
+
+.cert-status-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cert-status-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.status-chip--sm {
+  min-height: unset;
+  padding: 3px 9px;
+  font-size: 0.66rem;
+}
+.cert-status-expiry {
+  font-size: 0.72rem;
+  color: var(--text-faint);
+}
+.cert-doc-indicator {
+  font-size: 0.64rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--text-faint);
+  border: 1px solid var(--border);
+}
+.cert-doc-indicator--present {
+  color: var(--primary-strong);
+  border-color: var(--primary-strong);
+}

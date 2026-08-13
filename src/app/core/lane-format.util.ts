@@ -4,6 +4,29 @@
 
 import { LaneDraft, LaneStop, LaneStopDraft, PlanItem, ReportDraft, ReportRow, RiskTone, ScheduleEvent } from './models';
 
+/**
+ * Maps builder slots (origin, checkpoint index, destination) to the
+ * backend lane_stops.sequence they'd get if sent through "Evaluate
+ * Compliance" right now — a slot with no company assigned is skipped
+ * entirely on the backend, so it maps to null here too. Shared by
+ * lane-builder.component.ts (to look up which cells belong to which
+ * slot while building) and lane-workspace.store.ts's createLane() (to
+ * stamp the same sequence numbers onto the persisted LaneVariant's
+ * stops) so the two can never compute this differently and silently
+ * point at the wrong backend stop.
+ */
+export function computeComplianceStopSequences(
+  originCompanyId: number | null,
+  checkpointCompanyIds: readonly (number | null)[],
+  destCompanyId: number | null,
+): { origin: number | null; checkpoints: (number | null)[]; destination: number | null } {
+  let seq = 0;
+  const origin = originCompanyId !== null ? ++seq : null;
+  const checkpoints = checkpointCompanyIds.map((companyId) => (companyId !== null ? ++seq : null));
+  const destination = destCompanyId !== null ? seq + 1 : null;
+  return { origin, checkpoints, destination };
+}
+
 export function inferRiskTone(riskTag: string): RiskTone {
   const normalized = riskTag.trim().toLowerCase();
   if (normalized.includes('critical') || normalized.includes('high') || normalized.includes('block')) return 'negative';

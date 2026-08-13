@@ -1,12 +1,35 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { getPlanItemCertification, getPlanItemCompany, getPlanItemMode, getTransportModeIconType, getTransportModeLabel } from '../../core/lane-format.util';
 import { LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { RiskEngineService } from '../../core/risk-engine.service';
 import { LaneStop, LaneVariantId } from '../../core/models';
+import {
+  COMPLIANCE_STATUS_ICON,
+  COMPLIANCE_STATUS_LABEL,
+  ComplianceAssessment,
+  ComplianceCell,
+  ComplianceRiskService,
+} from '../../core/compliance-risk.service';
 import { SupplyChainMapComponent } from '../../shared/supply-chain-map/supply-chain-map.component';
 import { TransportIconComponent } from '../../shared/transport-icon/transport-icon.component';
+
+/** Stage 4 lane-level rollup: how many assessed stops are clean vs. gapped. */
+export interface LaneComplianceSummary {
+  assessedCount: number;
+  totalStops: number;
+  closedCount: number; // status === 'valid'
+  gapCount: number; // expiring_soon | expired | not_held | unknown
+}
+
+export type StopComplianceState =
+  | { kind: 'not-evaluated' }
+  | { kind: 'loading' }
+  | { kind: 'error'; message: string }
+  | { kind: 'no-company' }
+  | { kind: 'no-requirements' }
+  | { kind: 'assessed'; cells: ComplianceCell[] };
 
 @Component({
   selector: 'app-lane-overview-page',
@@ -19,6 +42,7 @@ import { TransportIconComponent } from '../../shared/transport-icon/transport-ic
 export class LaneOverviewPageComponent {
   private readonly router = inject(Router);
   private readonly riskEngine = inject(RiskEngineService);
+  private readonly complianceRisk = inject(ComplianceRiskService);
   protected readonly store = inject(LaneWorkspaceStore);
 
   readonly getTransportModeIconType = getTransportModeIconType;
@@ -26,6 +50,98 @@ export class LaneOverviewPageComponent {
   readonly getPlanItemCompany = getPlanItemCompany;
   readonly getPlanItemMode = getPlanItemMode;
   readonly getPlanItemCertification = getPlanItemCertification;
+  readonly complianceStatusLabel = COMPLIANCE_STATUS_LABEL;
+  readonly complianceStatusIcon = COMPLIANCE_STATUS_ICON;
+
+  // Real per-stop certification status (Stage 4), fetched from the backend
+  // whenever the active lane has a complianceLaneId — i.e. it's actually
+  // been sent through "Evaluate Compliance" in the Lane Builder at least
+  // once (see LaneVariant.complianceLaneId). null covers both "not fetched
+  // yet" and "this lane has never been evaluated" — complianceLaneIdKnown
+  // below tells those two apart for the template.
+  readonly complianceAssessment = signal<ComplianceAssessment | null>(null);
+  readonly complianceLoading = signal(false);
+  readonly complianceError = signal('');
+
+  constructor() {
+    // Re-fetch whenever the active lane changes to one with a different
+    // (or absent) complianceLaneId — not on every store mutation, so
+    // switching between two lanes that both already have an assessment
+    // doesn't re-fetch on unrelated signal changes.
+    let lastFetchedLaneId: number | undefined;
+    effect(() => {
+      const laneId = this.store.activeLane()?.complianceLaneId;
+      if (laneId === lastFetchedLaneId) return;
+      lastFetchedLaneId = laneId;
+
+      if (laneId === undefined) {
+        this.complianceAssessment.set(null);
+        this.complianceError.set('');
+        return;
+      }
+      this.complianceLoading.set(true);
+      this.complianceError.set('');
+      this.complianceRisk
+        .getLaneRiskAssessment(laneId)
+        .then((assessment) => this.complianceAssessment.set(assessment))
+        .catch(() => this.complianceError.set('Could not load compliance status for this lane. Is the backend running?'))
+        .finally(() => this.complianceLoading.set(false));
+    });
+  }
+
+  /** Whether the active lane has ever been sent through Evaluate Compliance at all. */
+  readonly complianceLaneIdKnown = computed(() => this.store.activeLane()?.complianceLaneId !== undefined);
+
+  readonly laneComplianceSummary = computed<LaneComplianceSummary | null>(() => {
+    const assessment = this.complianceAssessment();
+    if (!assessment) return null;
+    const stops = this.store.activeLaneStops();
+    let closedCount = 0;
+    let gapCount = 0;
+    let assessedCount = 0;
+    for (const stop of stops) {
+      const cells = this.stopComplianceCells(stop);
+      if (cells.length === 0) continue;
+      assessedCount++;
+      // A stop counts as "closed" only if every required certification at
+      // it is valid — one gap anywhere at the stop makes the stop gapped,
+      // matching how the matrix on /compliance-report never blends cells.
+      if (cells.every((c) => c.status === 'valid')) closedCount++;
+      else gapCount++;
+    }
+    return { assessedCount, totalStops: stops.length, closedCount, gapCount };
+  });
+
+  stopComplianceCells(stop: LaneStop): ComplianceCell[] {
+    const sequence = stop.complianceStopSequence;
+    if (sequence === undefined || sequence === null) return [];
+    return this.complianceAssessment()?.cells.filter((c) => c.stop_sequence === sequence) ?? [];
+  }
+
+  /** Narrows StopComplianceState for the template, which can't do TS discriminated-union narrowing itself inside *ngFor. */
+  asAssessedCells(state: StopComplianceState): ComplianceCell[] {
+    return state.kind === 'assessed' ? state.cells : [];
+  }
+
+  /**
+   * A single "why is this cell showing what it's showing" descriptor for
+   * a stop card, so the template doesn't have to re-derive it from four
+   * different signals (complianceLaneIdKnown / complianceLoading /
+   * complianceError / stop.complianceStopSequence) with nested *ngIf.
+   * 'no-company' and 'no-requirements' are both legitimate "nothing to
+   * show" states, distinct from an actual gap — a stop the compliance
+   * flow never saw is not the same as a stop that failed a check.
+   */
+  stopComplianceState(stop: LaneStop): StopComplianceState {
+    if (!this.complianceLaneIdKnown()) return { kind: 'not-evaluated' };
+    if (this.complianceLoading()) return { kind: 'loading' };
+    const error = this.complianceError();
+    if (error) return { kind: 'error', message: error };
+    if (stop.complianceStopSequence === undefined || stop.complianceStopSequence === null) return { kind: 'no-company' };
+    const cells = this.stopComplianceCells(stop);
+    if (cells.length === 0) return { kind: 'no-requirements' };
+    return { kind: 'assessed', cells };
+  }
 
   goToAllLanes(): void {
     void this.router.navigate(['all-lanes']);

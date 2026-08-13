@@ -50,6 +50,13 @@ export interface LaneStop {
   reliability?: string;
   alertNote?: string;
   planItems: PlanItem[];
+  // Which backend lane_stops.sequence (see risk-assessment) this stop
+  // corresponds to, if the parent LaneVariant has ever been sent through
+  // "Evaluate Compliance" in the Lane Builder — null when this exact slot
+  // had no company assigned at evaluation time (so the backend has no
+  // stop for it), undefined when the lane has never been evaluated at
+  // all. See LaneVariant.complianceLaneId and lane-overview.component.ts.
+  complianceStopSequence?: number | null;
 }
 
 export interface LaneStopDraft {
@@ -153,6 +160,14 @@ export interface LaneVariant {
   groupId?: LaneGroupId;
   priority?: string;
   laneStatus?: string;
+  // The backend lanes.id this LaneVariant was last sent to via
+  // lane-builder.component.ts's "Evaluate Compliance" — undefined until
+  // that's been done at least once. This is the link between the two
+  // otherwise-disconnected "lane" domains (see compliance-risk.service.ts's
+  // doc comment); lane-overview.component.ts uses it to fetch the real
+  // per-stop certification status instead of the decorative
+  // stop.complianceStatus string.
+  complianceLaneId?: number;
 }
 
 export interface LaneMapPoint {

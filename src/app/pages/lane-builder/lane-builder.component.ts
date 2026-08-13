@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { GeoLookupService } from '../../core/geo-lookup.service';
-import { createLaneDraft, formatDateTimeDisplay, parseDurationHrs } from '../../core/lane-format.util';
+import { computeComplianceStopSequences, createLaneDraft, formatDateTimeDisplay, parseDurationHrs } from '../../core/lane-format.util';
 import { projectCoordinate } from '../../core/map-geometry.service';
 import { CreateLaneInput, LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { BuilderCheckpoint, BuilderMode, BuilderSegment, LaneMapPoint, LogisticsLocation, MapHub } from '../../core/models';
@@ -360,29 +360,19 @@ export class LaneBuilderPageComponent {
    * Which backend stop sequence (if any) a given builder slot maps to —
    * mirrors collectComplianceStops()'s own skip-if-no-company logic, so
    * the compact per-stop indicator (Stage 3.4) looks up the cells that
-   * actually correspond to what was sent, not just an index guess.
+   * actually correspond to what was sent, not just an index guess. Shared
+   * with lane-workspace.store.ts's createLane() via
+   * computeComplianceStopSequences so the two can't drift apart.
    */
   private stopSequenceFor(slot: 'origin' | number | 'destination'): number | null {
-    let seq = 0;
-    if (this.builderOriginCompanyId() !== null) {
-      seq++;
-      if (slot === 'origin') return seq;
-    } else if (slot === 'origin') {
-      return null;
-    }
-    const checkpoints = this.builderCheckpoints();
-    for (let i = 0; i < checkpoints.length; i++) {
-      if (checkpoints[i].companyId !== null) {
-        seq++;
-        if (slot === i) return seq;
-      } else if (slot === i) {
-        return null;
-      }
-    }
-    if (slot === 'destination') {
-      return this.builderDestCompanyId() !== null ? seq + 1 : null;
-    }
-    return null;
+    const seqs = computeComplianceStopSequences(
+      this.builderOriginCompanyId(),
+      this.builderCheckpoints().map((cp) => cp.companyId),
+      this.builderDestCompanyId(),
+    );
+    if (slot === 'origin') return seqs.origin;
+    if (slot === 'destination') return seqs.destination;
+    return seqs.checkpoints[slot] ?? null;
   }
 
   complianceCellsForStop(slot: 'origin' | number | 'destination'): ComplianceCell[] {
@@ -420,6 +410,9 @@ export class LaneBuilderPageComponent {
       segments: this.builderSegments(),
       builderMode: this.builderMode(),
       builderTargetGroupId: this.builderTargetGroupId(),
+      originCompanyId: this.builderOriginCompanyId(),
+      destCompanyId: this.builderDestCompanyId(),
+      complianceLaneId: this.builderComplianceLaneId(),
     };
     const createdId = this.store.createLane(input);
     if (!createdId) return;
