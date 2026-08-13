@@ -1,0 +1,172 @@
+.report-error {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+
+/* ── Lane picker ─────────────────────────────────────────────────────── */
+
+.lane-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lane-picker-row {
+  display: grid;
+  grid-template-columns: 120px 1fr 1fr 24px;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.lane-picker-row:hover {
+  border-color: var(--primary);
+  transform: translateY(-1px);
+}
+.lane-picker-row__id {
+  font-weight: 700;
+}
+.lane-picker-row__meta {
+  color: var(--text-muted);
+  font-size: 0.88rem;
+}
+.lane-picker-row__arrow {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+/* ── Summary cards ───────────────────────────────────────────────────── */
+
+.compliance-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.summary-card--unknown {
+  border-color: var(--neutral);
+}
+.summary-card__label {
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.summary-card__value {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
+.summary-card__note {
+  font-size: 0.76rem;
+  color: var(--text-faint);
+  line-height: 1.4;
+}
+
+/* ── Legend ──────────────────────────────────────────────────────────── */
+
+.compliance-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── Status chips — never color alone: icon + label text too ───────────
+   valid=good(green), expiring_soon=warn(amber), expired=danger(red),
+   not_held=accent(sky blue), unknown=neutral(gray). unknown vs expired
+   are on opposite ends of both hue and meaning — never "the same red". */
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status-chip--valid { background: var(--good-bg); color: var(--good); }
+.status-chip--expiring_soon { background: var(--warn-bg); color: var(--warn); }
+.status-chip--expired { background: var(--danger-bg); color: var(--danger); }
+.status-chip--not_held { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
+.status-chip--unknown { background: var(--neutral-bg); color: var(--neutral); border: 1px dashed var(--neutral); }
+
+/* ── Matrix table ────────────────────────────────────────────────────── */
+
+.compliance-matrix-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+}
+
+.compliance-matrix {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--surface);
+}
+
+.compliance-matrix th,
+.compliance-matrix td {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  text-align: left;
+}
+
+.compliance-matrix th {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+}
+
+.compliance-matrix__stop {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.compliance-matrix__company {
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.compliance-matrix__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  font-size: 0.74rem;
+  color: var(--text-faint);
+  max-width: 220px;
+}

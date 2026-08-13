@@ -23,6 +23,12 @@ export const routes: Routes = [
       { path: 'all-lanes', loadComponent: () => import('./pages/all-lanes/all-lanes.component').then((m) => m.AllLanesPageComponent) },
       { path: 'analysis', loadComponent: () => import('./pages/analysis/analysis.component').then((m) => m.AnalysisPageComponent) },
       { path: 'lane-overview', loadComponent: () => import('./pages/lane-overview/lane-overview.component').then((m) => m.LaneOverviewPageComponent) },
+      // Compliance risk — a separate backend domain from the lanes above
+      // (see core/compliance-risk.service.ts). /compliance-report lists the
+      // current user's backend lanes; /compliance-report/:laneId is the
+      // per-lane certificate matrix.
+      { path: 'compliance-report', loadComponent: () => import('./pages/compliance-report/compliance-report.component').then((m) => m.ComplianceReportPageComponent) },
+      { path: 'compliance-report/:laneId', loadComponent: () => import('./pages/compliance-report/compliance-report.component').then((m) => m.ComplianceReportPageComponent) },
       // A few reasonable aliases people might type or bookmark.
       { path: 'dashboard', pathMatch: 'full', redirectTo: 'analysis' },
       { path: 'reports', pathMatch: 'full', redirectTo: 'analysis' },

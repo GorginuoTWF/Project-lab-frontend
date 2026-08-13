@@ -1,0 +1,99 @@
+<div class="page-header">
+  <div>
+    <p class="page-eyebrow">Compliance Risk</p>
+    <h1>{{ laneId() === null ? 'Compliance Reports' : 'Lane #' + laneId() + ' — Compliance Report' }}</h1>
+    <p *ngIf="laneId() === null">
+      Certificate compliance across each company a lane passes through — a different measure
+      from operational risk (route/transport factors, shown on the other lane pages).
+      Never combine the two into one number.
+    </p>
+    <p *ngIf="laneId() !== null">
+      <a routerLink="/compliance-report">← Back to lane list</a>
+    </p>
+  </div>
+</div>
+
+<!-- ── Lane picker ─────────────────────────────────────────────────────── -->
+<ng-container *ngIf="laneId() === null">
+  <p *ngIf="lanesLoading()" class="empty-state-text">Loading lanes…</p>
+  <p *ngIf="lanesError()" class="report-error">{{ lanesError() }}</p>
+  <p *ngIf="!lanesLoading() && !lanesError() && lanes().length === 0" class="empty-state-text">
+    No lanes yet. Create one via <code>POST /api/lanes</code>.
+  </p>
+
+  <div class="lane-picker-list" *ngIf="lanes().length">
+    <button type="button" class="lane-picker-row" *ngFor="let lane of lanes()" (click)="openLane(lane.id)">
+      <span class="lane-picker-row__id">Lane #{{ lane.id }}</span>
+      <span class="lane-picker-row__meta">Departs {{ lane.planned_departure_date }}</span>
+      <span class="lane-picker-row__meta">{{ lane.product_id ? 'Product #' + lane.product_id : 'No product assigned' }}</span>
+      <span class="lane-picker-row__arrow">→</span>
+    </button>
+  </div>
+</ng-container>
+
+<!-- ── Report ──────────────────────────────────────────────────────────── -->
+<ng-container *ngIf="laneId() !== null">
+  <p *ngIf="reportLoading()" class="empty-state-text">Loading compliance report…</p>
+  <p *ngIf="reportError()" class="report-error">{{ reportError() }}</p>
+
+  <ng-container *ngIf="assessment() as report">
+    <div class="compliance-summary">
+      <div class="summary-card">
+        <span class="summary-card__label">Worst stop</span>
+        <span class="summary-card__value">
+          {{ report.summary.worst_stop_sequence !== null ? 'Stop #' + report.summary.worst_stop_sequence : '—' }}
+        </span>
+        <span class="status-chip" [class]="'status-chip--' + report.summary.worst_status">
+          {{ statusIcon[report.summary.worst_status] }} {{ statusLabel[report.summary.worst_status] }}
+        </span>
+      </div>
+      <div class="summary-card summary-card--unknown">
+        <span class="summary-card__label">Unknown (evidence gap)</span>
+        <span class="summary-card__value">{{ report.summary.unknown_count }} / {{ report.summary.total_cells }}</span>
+        <span class="summary-card__note">Not counted as good or bad — a gap in records, not a finding.</span>
+      </div>
+      <div class="summary-card" *ngFor="let status of secondaryStatuses">
+        <span class="summary-card__label">{{ statusLabel[status] }}</span>
+        <span class="summary-card__value">{{ report.summary.count_by_status[status] ?? 0 }}</span>
+      </div>
+    </div>
+
+    <div class="compliance-legend">
+      <span class="legend-item"><span class="status-chip status-chip--valid">✓ Valid</span> covers the arrival date comfortably</span>
+      <span class="legend-item"><span class="status-chip status-chip--expiring_soon">⏱ Expiring soon</span> valid on arrival, lapses shortly after</span>
+      <span class="legend-item"><span class="status-chip status-chip--expired">✕ Expired</span> already lapsed by the arrival date — needs fixing</span>
+      <span class="legend-item"><span class="status-chip status-chip--not_held">⊘ Not held</span> confirmed the company doesn't hold it — needs fixing</span>
+      <span class="legend-item"><span class="status-chip status-chip--unknown">? Unknown</span> no usable record — needs to be checked, not assumed good or bad</span>
+    </div>
+
+    <div class="compliance-matrix-wrap">
+      <table class="compliance-matrix">
+        <thead>
+          <tr>
+            <th>Stop</th>
+            <th>Company</th>
+            <th *ngFor="let column of columns()">{{ column.code }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of rows()">
+            <td class="compliance-matrix__stop">#{{ row.stopSequence }}</td>
+            <td class="compliance-matrix__company">{{ row.companyName }}</td>
+            <td *ngFor="let column of columns()">
+              <ng-container *ngIf="cellFor(row, column) as cell">
+                <div class="status-chip" [class]="'status-chip--' + cell.status" [title]="cell.reason">
+                  {{ statusIcon[cell.status] }} {{ statusLabel[cell.status] }}
+                </div>
+                <div class="compliance-matrix__meta">
+                  <span *ngIf="cell.expires_at">expires {{ cell.expires_at }}</span>
+                  <span *ngIf="cell.evidence_source">{{ cell.evidence_source }}</span>
+                  <span>assessed against {{ cell.assessed_against }}<ng-container *ngIf="cell.approximate"> (approximate — departure date used, no arrival date on file)</ng-container></span>
+                </div>
+              </ng-container>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+</ng-container>
