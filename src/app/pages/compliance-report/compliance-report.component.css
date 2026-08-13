@@ -1,10 +1,5 @@
-.report-error {
-  padding: 12px 14px;
-  border-radius: var(--radius-md);
-  background: var(--danger-bg);
-  color: var(--danger);
-  font-size: 0.9rem;
-}
+/* .report-error now lives in global styles.css — shared with the lane
+   builder's compliance evaluation error message. */
 
 /* ── Lane picker ─────────────────────────────────────────────────────── */
 

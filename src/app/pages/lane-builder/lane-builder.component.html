@@ -189,14 +189,23 @@
         <span>Shipment ID</span>
         <input type="text" [(ngModel)]="laneDraft.shipmentId" placeholder="PLX-903311" />
       </label>
+      <label class="field">
+        <span>Product <span class="field-required">*</span></span>
+        <select [ngModel]="builderProductId()" (ngModelChange)="builderProductId.set($event)">
+          <option [ngValue]="null">Select a product…</option>
+          <option *ngFor="let product of complianceProducts()" [ngValue]="product.id">{{ product.name }}</option>
+        </select>
+      </label>
     </div>
+    <p *ngIf="selectedProductRequirements().length" class="compliance-requirements-hint">
+      Requires: <span *ngFor="let req of selectedProductRequirements(); let last = last">{{ req.code }}<ng-container *ngIf="!last">, </ng-container></span>
+    </p>
 
     <!--
       Compliance status is computed on the backend from certificate records
-      (see compliance/engine.go) — it is never picked by hand here. Until
-      the lane has been sent for evaluation (step 05, added once the
-      builder can collect product/company/arrival-date inputs), there is
-      nothing to show but "not assessed".
+      (see compliance/engine.go) — it is never picked by hand here. Nothing
+      to show but "not assessed" until the lane has actually been sent for
+      evaluation below.
     -->
     <div class="field compliance-status-field">
       <span class="field__label">Compliance Status</span>
@@ -213,6 +222,10 @@
           <a [routerLink]="['/compliance-report', report.lane_id]">View full report →</a>
         </span>
       </div>
+      <p *ngIf="complianceEvaluationError()" class="report-error">{{ complianceEvaluationError() }}</p>
+      <button type="button" class="button button--ghost button--sm compliance-evaluate-btn" [disabled]="isEvaluatingCompliance()" (click)="evaluateCompliance()">
+        {{ isEvaluatingCompliance() ? 'Evaluating…' : (complianceAssessment() ? 'Re-evaluate Compliance' : 'Evaluate Compliance') }}
+      </button>
     </div>
   </section>
 
@@ -232,6 +245,18 @@
           <strong>{{ getOriginLabel() || 'Origin' }}</strong>
           <span>{{ store.routeConfig().originSite || 'Manufacturer / Origin Site' }}</span>
           <span *ngIf="builderDepartureDisplay()" class="route-time-tag route-time-tag--depart">⬆ Departs {{ builderDepartureDisplay() }}</span>
+          <label class="field field--compact">
+            <span>Compliance Company</span>
+            <select [ngModel]="builderOriginCompanyId()" (ngModelChange)="updateOriginCompany($event)">
+              <option [ngValue]="null">Not linked — excluded from evaluation</option>
+              <option *ngFor="let c of complianceCompanies()" [ngValue]="c.id">{{ c.name }} ({{ c.role }})</option>
+            </select>
+          </label>
+          <div class="stop-compliance-indicator" *ngIf="complianceCellsForStop('origin').length">
+            <span *ngFor="let cell of complianceCellsForStop('origin')" class="status-chip" [class]="'status-chip--' + cell.status" [title]="cell.certification_code + ': ' + cell.reason">
+              {{ complianceStatusIcon[cell.status] }} {{ cell.certification_code }}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -305,6 +330,22 @@
               <span>Certification</span>
               <input type="text" [value]="builderCheckpoints()[i].certification" (input)="updateCheckpointField(i, 'certification', $any($event.target).value)" placeholder="GDP + IATA CEIV" />
             </label>
+            <label class="field">
+              <span>Compliance Company</span>
+              <select [ngModel]="builderCheckpoints()[i].companyId" (ngModelChange)="updateCheckpointCompany(i, $event)">
+                <option [ngValue]="null">Not linked — excluded from evaluation</option>
+                <option *ngFor="let c of complianceCompanies()" [ngValue]="c.id">{{ c.name }} ({{ c.role }})</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Expected Arrival</span>
+              <input type="date" [value]="builderCheckpoints()[i].expectedArrival" (change)="updateCheckpointField(i, 'expectedArrival', $any($event.target).value)" />
+            </label>
+            <div class="stop-compliance-indicator" *ngIf="complianceCellsForStop(i).length">
+              <span *ngFor="let cell of complianceCellsForStop(i)" class="status-chip" [class]="'status-chip--' + cell.status" [title]="cell.certification_code + ': ' + cell.reason">
+                {{ complianceStatusIcon[cell.status] }} {{ cell.certification_code }}
+              </span>
+            </div>
             <button type="button" class="checkpoint-remove-btn" (click)="removeBuilderCheckpoint(i)">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                 <path d="M6 6l8 8M14 6l-8 8" stroke-linecap="round" />
@@ -320,6 +361,22 @@
         <div class="route-builder__node-body">
           <strong>{{ getDestLabel() || 'Destination' }}</strong>
           <span>{{ store.routeConfig().destinationSite || 'Customer / Destination Site' }}</span>
+          <label class="field field--compact">
+            <span>Compliance Company</span>
+            <select [ngModel]="builderDestCompanyId()" (ngModelChange)="updateDestCompany($event)">
+              <option [ngValue]="null">Not linked — excluded from evaluation</option>
+              <option *ngFor="let c of complianceCompanies()" [ngValue]="c.id">{{ c.name }} ({{ c.role }})</option>
+            </select>
+          </label>
+          <label class="field field--compact">
+            <span>Expected Arrival</span>
+            <input type="date" [ngModel]="builderDestArrival()" (ngModelChange)="builderDestArrival.set($event)" />
+          </label>
+          <div class="stop-compliance-indicator" *ngIf="complianceCellsForStop('destination').length">
+            <span *ngFor="let cell of complianceCellsForStop('destination')" class="status-chip" [class]="'status-chip--' + cell.status" [title]="cell.certification_code + ': ' + cell.reason">
+              {{ complianceStatusIcon[cell.status] }} {{ cell.certification_code }}
+            </span>
+          </div>
         </div>
       </div>
     </div>

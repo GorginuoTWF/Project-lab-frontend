@@ -8,9 +8,14 @@ import { projectCoordinate } from '../../core/map-geometry.service';
 import { CreateLaneInput, LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { BuilderCheckpoint, BuilderMode, BuilderSegment, LaneMapPoint, LogisticsLocation, MapHub } from '../../core/models';
 import {
+  BackendCertificationType,
+  BackendCompany,
+  BackendProduct,
   COMPLIANCE_STATUS_ICON,
   COMPLIANCE_STATUS_LABEL,
   ComplianceAssessment,
+  ComplianceCell,
+  ComplianceRiskService,
 } from '../../core/compliance-risk.service';
 import { SupplyChainMapComponent } from '../../shared/supply-chain-map/supply-chain-map.component';
 import { TransportIconComponent } from '../../shared/transport-icon/transport-icon.component';
@@ -28,6 +33,7 @@ type AutocompleteTarget = 'origin' | 'dest' | `cp-${number}`;
 export class LaneBuilderPageComponent {
   private readonly router = inject(Router);
   private readonly geo = inject(GeoLookupService);
+  private readonly complianceRisk = inject(ComplianceRiskService);
   protected readonly store = inject(LaneWorkspaceStore);
 
   readonly temperatureOptions = ['2C - 8C (Cold Chain)', '15C - 25C (Ambient)', '-20C Frozen'] as const;
@@ -64,9 +70,49 @@ export class LaneBuilderPageComponent {
   readonly builderDepartureDate = signal('');
   readonly builderDepartureTime = signal('');
 
+  // ── Compliance inputs (Stage 3): the data the backend engine actually
+  // needs — a product (determines required certifications), and for every
+  // stop (origin, each checkpoint, destination) a real backend company
+  // plus the date the shipment is expected there. None of this existed
+  // before; `location`/`query` above are purely geographic (for the map)
+  // and carry no compliance meaning.
+  readonly complianceProducts = signal<BackendProduct[]>([]);
+  readonly complianceCertTypes = signal<BackendCertificationType[]>([]);
+  readonly complianceCompanies = signal<BackendCompany[]>([]);
+  readonly builderProductId = signal<number | null>(null);
+  readonly builderOriginCompanyId = signal<number | null>(null);
+  readonly builderDestCompanyId = signal<number | null>(null);
+  readonly builderDestArrival = signal('');
+
+  readonly selectedProductRequirements = computed<BackendCertificationType[]>(() => {
+    const productId = this.builderProductId();
+    if (productId === null) return [];
+    const product = this.complianceProducts().find((p) => p.id === productId);
+    if (!product) return [];
+    const byId = new Map(this.complianceCertTypes().map((ct) => [ct.id, ct]));
+    return product.required_certification_type_ids.map((id) => byId.get(id)).filter((ct): ct is BackendCertificationType => !!ct);
+  });
+
+  // ── Compliance evaluation (Stage 2): sends the route above to the
+  // backend and reads back a real assessment. `builderComplianceLaneId`
+  // remembers the backend lane created on the first evaluation so a
+  // second click re-evaluates the same lane instead of creating another.
+  readonly builderComplianceLaneId = signal<number | null>(null);
+  readonly isEvaluatingCompliance = signal(false);
+  readonly complianceEvaluationError = signal('');
+
   laneDraft = createLaneDraft(this.store.routeConfig().temperature);
 
   private closeAutocompleteHandle: ReturnType<typeof setTimeout> | undefined;
+
+  constructor() {
+    // Best-effort: if the backend isn't reachable, the product/company
+    // pickers just render empty rather than failing the whole page — the
+    // rest of the (localStorage-only) builder still works either way.
+    void this.complianceRisk.listProducts().then((p) => this.complianceProducts.set(p)).catch(() => {});
+    void this.complianceRisk.listCertificationTypes().then((c) => this.complianceCertTypes.set(c)).catch(() => {});
+    void this.complianceRisk.listCompanies().then((c) => this.complianceCompanies.set(c)).catch(() => {});
+  }
 
   readonly departureMinDate = computed(() => new Date().toISOString().slice(0, 10));
   readonly builderMinTime = computed(() => {
@@ -219,7 +265,7 @@ export class LaneBuilderPageComponent {
   }
 
   addBuilderCheckpoint(): void {
-    this.builderCheckpoints.update((cps) => [...cps, { id: Date.now(), query: '', location: null, temperature: '2C - 8C (Cold Chain)', certification: '' }]);
+    this.builderCheckpoints.update((cps) => [...cps, { id: Date.now(), query: '', location: null, temperature: '2C - 8C (Cold Chain)', certification: '', companyId: null, expectedArrival: '' }]);
     this.builderSegments.update((segs) => [...segs, { id: Date.now() + 1, carrier: '', transportMode: 'Air Hub', leadTime: '', riskScore: 3, reliability: '', durationHrs: '' }]);
   }
   removeBuilderCheckpoint(idx: number): void {
@@ -232,17 +278,135 @@ export class LaneBuilderPageComponent {
   updateSegmentField(idx: number, field: 'carrier' | 'leadTime' | 'reliability' | 'durationHrs', value: string): void {
     this.builderSegments.update((segs) => { const u = [...segs]; u[idx] = { ...u[idx], [field]: value }; return u; });
   }
-  updateCheckpointField(idx: number, field: 'temperature' | 'certification', value: string): void {
+  updateCheckpointField(idx: number, field: 'temperature' | 'certification' | 'expectedArrival', value: string): void {
     this.builderCheckpoints.update((cps) => { const u = [...cps]; u[idx] = { ...u[idx], [field]: value }; return u; });
+  }
+  updateCheckpointCompany(idx: number, companyId: number | null): void {
+    this.builderCheckpoints.update((cps) => { const u = [...cps]; u[idx] = { ...u[idx], companyId }; return u; });
   }
 
   onHubClick(hub: MapHub): void {
     if (!this.builderOriginLoc()) this.selectOriginLoc(hub.loc);
     else if (!this.builderDestLoc()) this.selectDestLoc(hub.loc);
     else {
-      this.builderCheckpoints.update((cps) => [...cps, { id: Date.now(), query: hub.loc.city, location: hub.loc, temperature: '2C - 8C (Cold Chain)', certification: '' }]);
+      this.builderCheckpoints.update((cps) => [...cps, { id: Date.now(), query: hub.loc.city, location: hub.loc, temperature: '2C - 8C (Cold Chain)', certification: '', companyId: null, expectedArrival: '' }]);
       this.builderSegments.update((segs) => [...segs, { id: Date.now() + 1, carrier: '', transportMode: 'Air Hub', leadTime: '', riskScore: 3, reliability: '', durationHrs: '' }]);
     }
+  }
+
+  updateOriginCompany(companyId: number | null): void {
+    this.builderOriginCompanyId.set(companyId);
+  }
+  updateDestCompany(companyId: number | null): void {
+    this.builderDestCompanyId.set(companyId);
+  }
+
+  /**
+   * Sends the route as currently built to the compliance backend and reads
+   * back a real assessment — never picked by hand, never a silent fallback
+   * to demo data on failure. Reuses `builderComplianceLaneId` on repeat
+   * calls so re-evaluating after a tweak updates the same backend lane
+   * instead of creating another one.
+   */
+  async evaluateCompliance(): Promise<void> {
+    this.complianceEvaluationError.set('');
+
+    const stops = this.collectComplianceStops();
+    if (this.builderProductId() === null) {
+      this.complianceEvaluationError.set('Select a product before evaluating compliance.');
+      return;
+    }
+    if (stops.length === 0) {
+      this.complianceEvaluationError.set('Assign a company to at least one stop (origin, a checkpoint, or the destination) before evaluating compliance.');
+      return;
+    }
+
+    this.isEvaluatingCompliance.set(true);
+    try {
+      const departureDate = this.builderDepartureDate() || new Date().toISOString().slice(0, 10);
+      let laneId = this.builderComplianceLaneId();
+
+      if (laneId === null) {
+        const lane = await this.complianceRisk.createLane({ productId: this.builderProductId(), plannedDepartureDate: departureDate });
+        laneId = lane.id;
+        this.builderComplianceLaneId.set(laneId);
+      } else {
+        await this.complianceRisk.updateLane(laneId, { productId: this.builderProductId(), plannedDepartureDate: departureDate });
+        const existingStops = await this.complianceRisk.listLaneStops(laneId);
+        for (const stop of existingStops) {
+          await this.complianceRisk.deleteLaneStop(laneId, stop.id);
+        }
+      }
+
+      let sequence = 1;
+      for (const stop of stops) {
+        await this.complianceRisk.createLaneStop(laneId, {
+          sequence: sequence++,
+          companyId: stop.companyId,
+          expectedArrival: stop.expectedArrival || null,
+        });
+      }
+
+      const assessment = await this.complianceRisk.getLaneRiskAssessment(laneId);
+      this.complianceAssessment.set(assessment);
+    } catch {
+      this.complianceEvaluationError.set('Could not reach the compliance backend. Is it running?');
+    } finally {
+      this.isEvaluatingCompliance.set(false);
+    }
+  }
+
+  /**
+   * Which backend stop sequence (if any) a given builder slot maps to —
+   * mirrors collectComplianceStops()'s own skip-if-no-company logic, so
+   * the compact per-stop indicator (Stage 3.4) looks up the cells that
+   * actually correspond to what was sent, not just an index guess.
+   */
+  private stopSequenceFor(slot: 'origin' | number | 'destination'): number | null {
+    let seq = 0;
+    if (this.builderOriginCompanyId() !== null) {
+      seq++;
+      if (slot === 'origin') return seq;
+    } else if (slot === 'origin') {
+      return null;
+    }
+    const checkpoints = this.builderCheckpoints();
+    for (let i = 0; i < checkpoints.length; i++) {
+      if (checkpoints[i].companyId !== null) {
+        seq++;
+        if (slot === i) return seq;
+      } else if (slot === i) {
+        return null;
+      }
+    }
+    if (slot === 'destination') {
+      return this.builderDestCompanyId() !== null ? seq + 1 : null;
+    }
+    return null;
+  }
+
+  complianceCellsForStop(slot: 'origin' | number | 'destination'): ComplianceCell[] {
+    const seq = this.stopSequenceFor(slot);
+    if (seq === null) return [];
+    return this.complianceAssessment()?.cells.filter((c) => c.stop_sequence === seq) ?? [];
+  }
+
+  private collectComplianceStops(): Array<{ companyId: number; expectedArrival: string }> {
+    const stops: Array<{ companyId: number; expectedArrival: string }> = [];
+    const originCompany = this.builderOriginCompanyId();
+    if (originCompany !== null) {
+      stops.push({ companyId: originCompany, expectedArrival: this.builderDepartureDate() });
+    }
+    for (const cp of this.builderCheckpoints()) {
+      if (cp.companyId !== null) {
+        stops.push({ companyId: cp.companyId, expectedArrival: cp.expectedArrival });
+      }
+    }
+    const destCompany = this.builderDestCompanyId();
+    if (destCompany !== null) {
+      stops.push({ companyId: destCompany, expectedArrival: this.builderDestArrival() });
+    }
+    return stops;
   }
 
   createLane(): void {

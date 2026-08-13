@@ -72,6 +72,41 @@ export const COMPLIANCE_STATUS_ICON: Record<ComplianceStatus, string> = {
   unknown: '?',
 };
 
+export interface BackendCompany {
+  id: number;
+  name: string;
+  country: string;
+  role: 'manufacturer' | 'warehouse' | 'carrier' | 'distributor';
+}
+
+export interface BackendProduct {
+  id: number;
+  name: string;
+  required_certification_type_ids: number[];
+}
+
+export interface BackendCertificationType {
+  id: number;
+  code: string;
+  name: string;
+  issuing_body: string;
+}
+
+export interface BackendLane {
+  id: number;
+  owner_id: number;
+  product_id: number | null;
+  planned_departure_date: string;
+}
+
+export interface BackendLaneStop {
+  id: number;
+  lane_id: number;
+  sequence: number;
+  company_id: number;
+  expected_arrival: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ComplianceRiskService {
   private readonly http = inject(HttpClient);
@@ -81,5 +116,59 @@ export class ComplianceRiskService {
     return firstValueFrom(
       this.http.get<ComplianceAssessment>(`${environment.apiUrl}/api/lanes/${laneId}/risk-assessment${query}`),
     );
+  }
+
+  listCompanies(): Promise<BackendCompany[]> {
+    return firstValueFrom(this.http.get<BackendCompany[]>(`${environment.apiUrl}/api/companies`));
+  }
+
+  listProducts(): Promise<BackendProduct[]> {
+    return firstValueFrom(this.http.get<BackendProduct[]>(`${environment.apiUrl}/api/products`));
+  }
+
+  listCertificationTypes(): Promise<BackendCertificationType[]> {
+    return firstValueFrom(this.http.get<BackendCertificationType[]>(`${environment.apiUrl}/api/certification-types`));
+  }
+
+  // ── Sending a UI-built route to the backend for evaluation ─────────────
+  // See lane-builder.component.ts#evaluateCompliance: the first call creates
+  // a backend lane and remembers its id; subsequent calls (after the user
+  // tweaks something and re-evaluates) reuse that same lane id and replace
+  // its stops, rather than spawning a new backend lane every time.
+
+  createLane(input: { productId: number | null; plannedDepartureDate: string }): Promise<BackendLane> {
+    return firstValueFrom(
+      this.http.post<BackendLane>(`${environment.apiUrl}/api/lanes`, {
+        product_id: input.productId,
+        planned_departure_date: input.plannedDepartureDate,
+      }),
+    );
+  }
+
+  updateLane(laneId: number, input: { productId: number | null; plannedDepartureDate: string }): Promise<BackendLane> {
+    return firstValueFrom(
+      this.http.put<BackendLane>(`${environment.apiUrl}/api/lanes/${laneId}`, {
+        product_id: input.productId,
+        planned_departure_date: input.plannedDepartureDate,
+      }),
+    );
+  }
+
+  listLaneStops(laneId: number): Promise<BackendLaneStop[]> {
+    return firstValueFrom(this.http.get<BackendLaneStop[]>(`${environment.apiUrl}/api/lanes/${laneId}/stops`));
+  }
+
+  createLaneStop(laneId: number, input: { sequence: number; companyId: number; expectedArrival: string | null }): Promise<BackendLaneStop> {
+    return firstValueFrom(
+      this.http.post<BackendLaneStop>(`${environment.apiUrl}/api/lanes/${laneId}/stops`, {
+        sequence: input.sequence,
+        company_id: input.companyId,
+        expected_arrival: input.expectedArrival,
+      }),
+    );
+  }
+
+  deleteLaneStop(laneId: number, stopId: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${environment.apiUrl}/api/lanes/${laneId}/stops/${stopId}`));
   }
 }

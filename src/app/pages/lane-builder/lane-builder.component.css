@@ -422,3 +422,27 @@
 .compliance-status-readout__hint a:hover {
   text-decoration: underline;
 }
+.compliance-evaluate-btn {
+  margin-top: 10px;
+}
+
+.compliance-requirements-hint {
+  margin: -6px 0 16px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.compliance-requirements-hint span {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.field--compact {
+  margin-top: 10px;
+}
+
+.stop-compliance-indicator {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}

@@ -230,6 +230,13 @@ export interface BuilderCheckpoint {
   location: LogisticsLocation | null;
   temperature: string;
   certification: string;
+  // Backend company (companies table) linked to this checkpoint, and the
+  // date the shipment is expected to arrive here — both needed so the
+  // compliance engine has something to assess. Distinct from `location`,
+  // which is purely geographic (for the map) and unrelated to the
+  // compliance backend's company catalog. See lane-builder.component.ts.
+  companyId: number | null;
+  expectedArrival: string;
 }
 
 export interface BuilderSegment {

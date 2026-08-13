@@ -730,6 +730,16 @@ a {
 .status-chip--not_held { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
 .status-chip--unknown { background: var(--neutral-bg); color: var(--neutral); border: 1px dashed var(--neutral); }
 
+/* Shared with the lane builder's compliance evaluation error and the
+   compliance report's load-failure messages. */
+.report-error {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.9rem;
+}
+
 @media (max-width: 720px) {
   .form-grid,
   .form-grid--3col,
