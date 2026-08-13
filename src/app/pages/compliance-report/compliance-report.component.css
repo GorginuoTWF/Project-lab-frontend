@@ -100,26 +100,10 @@
   gap: 8px;
 }
 
-/* ── Status chips — never color alone: icon + label text too ───────────
-   valid=good(green), expiring_soon=warn(amber), expired=danger(red),
-   not_held=accent(sky blue), unknown=neutral(gray). unknown vs expired
-   are on opposite ends of both hue and meaning — never "the same red". */
-
-.status-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.status-chip--valid { background: var(--good-bg); color: var(--good); }
-.status-chip--expiring_soon { background: var(--warn-bg); color: var(--warn); }
-.status-chip--expired { background: var(--danger-bg); color: var(--danger); }
-.status-chip--not_held { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
-.status-chip--unknown { background: var(--neutral-bg); color: var(--neutral); border: 1px dashed var(--neutral); }
+/* Status chip styles (.status-chip, .status-chip--*) now live in the
+   global styles.css — shared with the lane builder's compliance readout
+   and the lane-stop indicators, so the five statuses can't drift out of
+   sync between the places that render them. */
 
 /* ── Matrix table ────────────────────────────────────────────────────── */
 

@@ -189,28 +189,30 @@
         <span>Shipment ID</span>
         <input type="text" [(ngModel)]="laneDraft.shipmentId" placeholder="PLX-903311" />
       </label>
-      <label class="field">
-        <span>Performance Score</span>
-        <input type="text" [(ngModel)]="laneDraft.score" placeholder="93%" />
-      </label>
-      <label class="field">
-        <span>Priority</span>
-        <select [(ngModel)]="laneDraft.priority">
-          <option *ngFor="let option of priorityOptions" [ngValue]="option">{{ option }}</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>Lane Status</span>
-        <select [(ngModel)]="laneDraft.laneStatus">
-          <option *ngFor="let option of laneStatusOptions" [ngValue]="option">{{ option }}</option>
-        </select>
-      </label>
-      <label class="field">
-        <span>Risk Level</span>
-        <select [(ngModel)]="laneDraft.riskTag">
-          <option *ngFor="let option of laneRiskOptions" [ngValue]="option">{{ option }}</option>
-        </select>
-      </label>
+    </div>
+
+    <!--
+      Compliance status is computed on the backend from certificate records
+      (see compliance/engine.go) — it is never picked by hand here. Until
+      the lane has been sent for evaluation (step 05, added once the
+      builder can collect product/company/arrival-date inputs), there is
+      nothing to show but "not assessed".
+    -->
+    <div class="field compliance-status-field">
+      <span class="field__label">Compliance Status</span>
+      <div class="compliance-status-readout" *ngIf="!complianceAssessment()">
+        <span class="status-chip status-chip--unknown">? Not assessed</span>
+        <span class="compliance-status-readout__hint">Send the lane for compliance evaluation to compute this from real certificate records.</span>
+      </div>
+      <div class="compliance-status-readout" *ngIf="complianceAssessment() as report">
+        <span class="status-chip" [class]="'status-chip--' + report.summary.worst_status">
+          {{ complianceStatusIcon[report.summary.worst_status] }} {{ complianceStatusLabel[report.summary.worst_status] }}
+        </span>
+        <span class="compliance-status-readout__hint">
+          {{ report.summary.unknown_count }} of {{ report.summary.total_cells }} certificate checks unresolved.
+          <a [routerLink]="['/compliance-report', report.lane_id]">View full report →</a>
+        </span>
+      </div>
     </div>
   </section>
 
@@ -346,26 +348,6 @@
       (hubClick)="onHubClick($event)"
     />
   </article>
-
-  <section class="builder-card">
-    <div class="builder-card__step-header">
-      <span class="builder-step-badge">04</span>
-      <div>
-        <h2>Performance &amp; Summary</h2>
-        <p>Set transit targets, cost expectations, and describe the route purpose.</p>
-      </div>
-    </div>
-    <div class="form-grid form-grid--4col">
-      <label class="field">
-        <span>Duration Target</span>
-        <input type="text" [(ngModel)]="laneDraft.duration" placeholder="31.5 Hours" />
-      </label>
-    </div>
-    <label class="field" style="margin-top: 16px;">
-      <span>Lane Summary</span>
-      <textarea rows="3" [(ngModel)]="laneDraft.summary" placeholder="Describe the route purpose and operating posture for this lane..."></textarea>
-    </label>
-  </section>
 
   <div class="builder-footer">
     <p><span class="field-required">*</span> Required: Lane Label, Origin, Destination. Checkpoints are optional — a direct lane is valid.</p>

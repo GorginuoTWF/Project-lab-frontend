@@ -51,6 +51,27 @@ export interface ComplianceAssessment {
   summary: ComplianceSummary;
 }
 
+// Shared across every place a compliance status gets rendered (the report
+// matrix, the lane builder's readout, the lane-stop indicators) so the
+// wording and iconography can't drift between them.
+export const COMPLIANCE_STATUS_LABEL: Record<ComplianceStatus, string> = {
+  valid: 'Valid',
+  expiring_soon: 'Expiring soon',
+  expired: 'Expired',
+  not_held: 'Not held',
+  unknown: 'Unknown',
+};
+
+// Never color alone — unknown vs expired must read as different even
+// without color.
+export const COMPLIANCE_STATUS_ICON: Record<ComplianceStatus, string> = {
+  valid: '✓',
+  expiring_soon: '⏱',
+  expired: '✕',
+  not_held: '⊘',
+  unknown: '?',
+};
+
 @Injectable({ providedIn: 'root' })
 export class ComplianceRiskService {
   private readonly http = inject(HttpClient);

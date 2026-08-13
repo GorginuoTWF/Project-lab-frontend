@@ -1,12 +1,17 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { GeoLookupService } from '../../core/geo-lookup.service';
 import { createLaneDraft, formatDateTimeDisplay, parseDurationHrs } from '../../core/lane-format.util';
 import { projectCoordinate } from '../../core/map-geometry.service';
 import { CreateLaneInput, LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { BuilderCheckpoint, BuilderMode, BuilderSegment, LaneMapPoint, LogisticsLocation, MapHub } from '../../core/models';
+import {
+  COMPLIANCE_STATUS_ICON,
+  COMPLIANCE_STATUS_LABEL,
+  ComplianceAssessment,
+} from '../../core/compliance-risk.service';
 import { SupplyChainMapComponent } from '../../shared/supply-chain-map/supply-chain-map.component';
 import { TransportIconComponent } from '../../shared/transport-icon/transport-icon.component';
 
@@ -15,7 +20,7 @@ type AutocompleteTarget = 'origin' | 'dest' | `cp-${number}`;
 @Component({
   selector: 'app-lane-builder-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, SupplyChainMapComponent, TransportIconComponent],
+  imports: [CommonModule, FormsModule, RouterLink, SupplyChainMapComponent, TransportIconComponent],
   templateUrl: './lane-builder.component.html',
   styleUrls: ['./lane-builder.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -27,9 +32,14 @@ export class LaneBuilderPageComponent {
 
   readonly temperatureOptions = ['2C - 8C (Cold Chain)', '15C - 25C (Ambient)', '-20C Frozen'] as const;
   readonly serviceLevelOptions = ['Under 72 Hours', 'Under 48 Hours', 'Under 24 Hours'] as const;
-  readonly priorityOptions = ['High', 'Normal', 'Low'] as const;
-  readonly laneStatusOptions = ['Active', 'Contingency', 'Draft', 'Archived'] as const;
-  readonly laneRiskOptions = ['Risk Low', 'Risk Moderate', 'Risk High', 'Watch Required'] as const;
+
+  // Compliance status is computed server-side (compliance/engine.go) from
+  // certificate records — never picked by hand. Null until the lane has
+  // been sent for evaluation.
+  readonly complianceAssessment = signal<ComplianceAssessment | null>(null);
+  readonly complianceStatusLabel = COMPLIANCE_STATUS_LABEL;
+  readonly complianceStatusIcon = COMPLIANCE_STATUS_ICON;
+
   readonly transportTypeCards: ReadonlyArray<{ id: string; label: string; icon: string; description: string }> = [
     { id: 'Ground/Reefer', label: 'Road / Truck', icon: 'truck', description: 'Cold-chain reefer transport' },
     { id: 'Air Hub', label: 'Air Freight', icon: 'airplane', description: 'IATA certified air cargo' },

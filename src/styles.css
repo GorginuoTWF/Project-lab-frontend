@@ -705,6 +705,31 @@ a {
   }
 }
 
+/* ═══════════════════════════════════════════════════════════════════════
+   Compliance status chips — shared by /compliance-report, the lane
+   builder's compliance readout, and the lane-stop indicators. Defined
+   once here (not per-component) so the five statuses can't drift out of
+   sync between the places that render them. Never color alone: unknown
+   and expired in particular must read as different by icon and label
+   text too, not just hue.
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.status-chip--valid { background: var(--good-bg); color: var(--good); }
+.status-chip--expiring_soon { background: var(--warn-bg); color: var(--warn); }
+.status-chip--expired { background: var(--danger-bg); color: var(--danger); }
+.status-chip--not_held { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
+.status-chip--unknown { background: var(--neutral-bg); color: var(--neutral); border: 1px dashed var(--neutral); }
+
 @media (max-width: 720px) {
   .form-grid,
   .form-grid--3col,

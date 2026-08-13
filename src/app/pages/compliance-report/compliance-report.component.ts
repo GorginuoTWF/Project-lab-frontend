@@ -5,6 +5,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  COMPLIANCE_STATUS_ICON,
+  COMPLIANCE_STATUS_LABEL,
   ComplianceAssessment,
   ComplianceCell,
   ComplianceRiskService,
@@ -29,24 +31,8 @@ interface MatrixRow {
   cellsByCertType: Map<number, ComplianceCell>;
 }
 
-const STATUS_LABEL: Record<ComplianceStatus, string> = {
-  valid: 'Valid',
-  expiring_soon: 'Expiring soon',
-  expired: 'Expired',
-  not_held: 'Not held',
-  unknown: 'Unknown',
-};
-
-// Deliberately not a color-only encoding — unknown vs expired must read
-// as different even without color (accessibility, and the task's own
-// explicit requirement that they never look like "the same red").
-const STATUS_ICON: Record<ComplianceStatus, string> = {
-  valid: '✓',
-  expiring_soon: '⏱',
-  expired: '✕',
-  not_held: '⊘',
-  unknown: '?',
-};
+const STATUS_LABEL = COMPLIANCE_STATUS_LABEL;
+const STATUS_ICON = COMPLIANCE_STATUS_ICON;
 
 /**
  * Standalone compliance report screen — talks only to the new backend
