@@ -27,12 +27,25 @@ export interface ComplianceCell {
   company_name: string;
   certification_type_id: number;
   certification_code: string;
+  certification_name: string;
+  issuing_body: string;
   status: ComplianceStatus;
   reason: string;
+  issued_at: string | null;
   expires_at: string | null;
   evidence_source: string;
   assessed_against: string;
   approximate: boolean;
+
+  // Detail-panel fields (see compliance-report.component.ts): all null/false
+  // together exactly when status is 'unknown' — there is no
+  // company_certifications row at all for this pair, so there is nothing
+  // to look up or open.
+  company_certification_id: number | null;
+  reference_number: string | null;
+  has_document: boolean;
+  document_sha256: string | null;
+  document_size_bytes: number | null;
 }
 
 export interface ComplianceSummary {
@@ -170,5 +183,22 @@ export class ComplianceRiskService {
 
   deleteLaneStop(laneId: number, stopId: number): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`${environment.apiUrl}/api/lanes/${laneId}/stops/${stopId}`));
+  }
+
+  // ── Certificate evidence documents (Stage 3) ────────────────────────────
+  // GET .../document requires the same bearer token as everything else
+  // (authInterceptor attaches it), so a plain <a href> can't be used
+  // directly — the browser's top-level navigation wouldn't carry the
+  // header. Fetching as a blob and handing the caller an object URL is
+  // the standard workaround; the caller (compliance-report.component.ts)
+  // is responsible for revoking it once the viewer tab/window is done
+  // with it.
+  async getCertificationDocumentUrl(companyCertificationId: number): Promise<string> {
+    const blob = await firstValueFrom(
+      this.http.get(`${environment.apiUrl}/api/company-certifications/${companyCertificationId}/document`, {
+        responseType: 'blob',
+      }),
+    );
+    return URL.createObjectURL(blob);
   }
 }

@@ -88,7 +88,12 @@
             <td class="compliance-matrix__stop">#{{ row.stopSequence }}</td>
             <td class="compliance-matrix__company">{{ row.companyName }}</td>
             <td *ngFor="let column of columns()">
-              <ng-container *ngIf="cellFor(row, column) as cell">
+              <button
+                type="button"
+                class="matrix-cell-trigger"
+                *ngIf="cellFor(row, column) as cell"
+                (click)="selectCell(cell)"
+              >
                 <div class="status-chip" [class]="'status-chip--' + cell.status" [title]="cell.reason">
                   {{ statusIcon[cell.status] }} {{ statusLabel[cell.status] }}
                 </div>
@@ -97,7 +102,7 @@
                   <span *ngIf="cell.evidence_source">{{ cell.evidence_source }}</span>
                   <span>assessed against {{ cell.assessed_against }}<ng-container *ngIf="cell.approximate"> (approximate — departure date used, no arrival date on file)</ng-container></span>
                 </div>
-              </ng-container>
+              </button>
             </td>
           </tr>
         </tbody>
@@ -105,3 +110,90 @@
     </div>
   </ng-container>
 </ng-container>
+
+<!-- ── Cell detail panel ───────────────────────────────────────────────── -->
+<div class="detail-overlay" *ngIf="selectedCell() as cell" (click)="closeDetail()">
+  <aside class="detail-panel" (click)="$event.stopPropagation()">
+    <div class="detail-panel__header">
+      <div>
+        <p class="page-eyebrow">Stop #{{ cell.stop_sequence }} — {{ cell.company_name }}</p>
+        <h2>{{ cell.certification_name || cell.certification_code }}</h2>
+      </div>
+      <button type="button" class="button button--ghost" (click)="closeDetail()">Close</button>
+    </div>
+
+    <div class="status-chip" [class]="'status-chip--' + cell.status">
+      {{ statusIcon[cell.status] }} {{ statusLabel[cell.status] }}
+    </div>
+
+    <ng-container *ngIf="cell.status !== 'unknown'; else unknownExplainer">
+      <dl class="detail-fields">
+        <div>
+          <dt>Certification</dt>
+          <dd>{{ cell.certification_code }} — {{ cell.certification_name }}</dd>
+        </div>
+        <div>
+          <dt>Issuing body</dt>
+          <dd>{{ cell.issuing_body || '—' }}</dd>
+        </div>
+        <div *ngIf="cell.reference_number">
+          <dt>Reference / Certificate No.</dt>
+          <dd>{{ cell.reference_number }}</dd>
+        </div>
+        <div *ngIf="cell.issued_at">
+          <dt>Issued</dt>
+          <dd>{{ cell.issued_at }}</dd>
+        </div>
+        <div *ngIf="cell.expires_at">
+          <dt>Expires</dt>
+          <dd>{{ cell.expires_at }}</dd>
+        </div>
+        <div>
+          <dt>Evidence source</dt>
+          <dd>{{ cell.evidence_source || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Assessed against</dt>
+          <dd>
+            {{ cell.assessed_against }}
+            <ng-container *ngIf="cell.approximate"> (approximate — departure date used, no arrival date on file)</ng-container>
+          </dd>
+        </div>
+        <div *ngIf="cell.document_sha256" class="detail-fields__checksum">
+          <dt>Document checksum (SHA-256)</dt>
+          <dd>{{ cell.document_sha256 }}</dd>
+        </div>
+      </dl>
+
+      <p *ngIf="documentError()" class="report-error">{{ documentError() }}</p>
+
+      <button
+        type="button"
+        class="button button--primary"
+        *ngIf="cell.has_document"
+        [disabled]="openingDocument()"
+        (click)="openDocument(cell)"
+      >
+        {{ openingDocument() ? 'Opening…' : 'Open document' }}
+      </button>
+      <p *ngIf="!cell.has_document" class="empty-state-text">
+        No document is on file for this record — the status above is based on the evidence source noted
+        alone, without a certificate or statement to view.
+      </p>
+    </ng-container>
+
+    <ng-template #unknownExplainer>
+      <div class="unknown-explainer">
+        <p>
+          There is no confirmation record at all for <strong>{{ cell.company_name }}</strong> and
+          <strong>{{ cell.certification_code }}</strong> — nobody has checked yet, and nothing has been
+          uploaded. This is different from a refusal: it isn't "not held", it's "not looked at".
+        </p>
+        <p>
+          To close this gap: record a company_certifications entry for this company and certification
+          type — either confirming it's held (with a supporting document) or explicitly not held.
+        </p>
+      </div>
+    </ng-template>
+  </aside>
+</div>

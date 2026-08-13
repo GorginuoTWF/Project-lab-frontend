@@ -164,3 +164,103 @@
   color: var(--text-faint);
   max-width: 220px;
 }
+
+/* ── Matrix cell trigger + detail panel ─────────────────────────────────
+   Clicking a matrix cell opens a side panel with the full record: cert
+   type, number, issuer, dates, evidence source, checksum, and an "Open
+   document" button — or, for 'unknown', an explanation that there's no
+   record to check rather than an empty/broken viewer. */
+
+.matrix-cell-trigger {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--radius-sm, 6px);
+}
+.matrix-cell-trigger:hover .status-chip,
+.matrix-cell-trigger:focus-visible .status-chip {
+  box-shadow: 0 0 0 2px rgba(var(--primary-rgb), 0.35);
+}
+.matrix-cell-trigger:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.detail-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  justify-content: flex-end;
+  z-index: 100;
+}
+
+.detail-panel {
+  width: min(440px, 100%);
+  height: 100%;
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.detail-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.detail-panel__header h2 {
+  margin: 4px 0 0;
+  font-size: 1.25rem;
+}
+
+.detail-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+}
+.detail-fields > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.detail-fields dt {
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.detail-fields dd {
+  margin: 0;
+  color: var(--text);
+}
+.detail-fields__checksum dd {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.78rem;
+  word-break: break-all;
+  color: var(--text-muted);
+}
+
+.unknown-explainer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+.unknown-explainer strong {
+  color: var(--text);
+}

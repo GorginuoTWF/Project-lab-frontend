@@ -94,6 +94,14 @@ export class ComplianceReportPageComponent {
   readonly loadingDemoExample = signal(false);
   readonly demoExampleError = signal('');
 
+  readonly selectedCell = signal<ComplianceCell | null>(null);
+  readonly openingDocument = signal(false);
+  readonly documentError = signal('');
+  // Tracks the most recently created blob: URL so it can be revoked before
+  // the next one is created (or when the panel closes) — otherwise each
+  // "Open document" click leaks another blob for the tab's lifetime.
+  private lastDocumentObjectUrl: string | null = null;
+
   readonly columns = computed<MatrixColumn[]>(() => {
     const seen = new Map<number, MatrixColumn>();
     for (const cell of this.assessment()?.cells ?? []) {
@@ -196,5 +204,35 @@ export class ComplianceReportPageComponent {
 
   cellFor(row: MatrixRow, column: MatrixColumn): ComplianceCell | undefined {
     return row.cellsByCertType.get(column.certificationTypeId);
+  }
+
+  selectCell(cell: ComplianceCell): void {
+    this.documentError.set('');
+    this.selectedCell.set(cell);
+  }
+
+  closeDetail(): void {
+    this.selectedCell.set(null);
+    this.documentError.set('');
+  }
+
+  async openDocument(cell: ComplianceCell): Promise<void> {
+    if (cell.company_certification_id === null) {
+      return;
+    }
+    this.openingDocument.set(true);
+    this.documentError.set('');
+    try {
+      const url = await this.complianceRisk.getCertificationDocumentUrl(cell.company_certification_id);
+      if (this.lastDocumentObjectUrl) {
+        URL.revokeObjectURL(this.lastDocumentObjectUrl);
+      }
+      this.lastDocumentObjectUrl = url;
+      window.open(url, '_blank', 'noopener');
+    } catch {
+      this.documentError.set('Could not load the document. It may not have been uploaded, or the backend is unreachable.');
+    } finally {
+      this.openingDocument.set(false);
+    }
   }
 }
