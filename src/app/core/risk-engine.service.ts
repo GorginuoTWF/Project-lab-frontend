@@ -3,10 +3,23 @@ import { TRANSPORT_MODE_RISK_MAP } from './demo-data';
 import { LaneStop, LaneVariant, RiskTone, RouteRiskProfile } from './models';
 
 /**
- * Client-side risk scoring engine: derives a composite 1–10 risk score and
- * 0–100 health score for a lane from its stops (transport mode, checkpoint
- * complexity, carrier reliability, route length, backup availability).
- * Pure/stateless — safe to call from any page or from the workspace store.
+ * Client-side OPERATIONAL risk scoring engine: derives a composite 1–10
+ * risk score and 0–100 health score for a lane from its stops (transport
+ * mode, checkpoint complexity, carrier reliability, route length, backup
+ * availability). Pure/stateless — safe to call from any page or from the
+ * workspace store.
+ *
+ * This is deliberately not touched or renamed beyond this doc comment —
+ * it is one of two distinct, never-to-be-combined risk measures the
+ * product now surfaces:
+ *   - operational risk (here): route/logistics factors, entirely client-
+ *     side, unrelated to certificates.
+ *   - compliance risk (`compliance-risk.service.ts`): whether the
+ *     companies along a lane actually hold the certifications a product
+ *     requires, computed server-side from confirmation records. See
+ *     `docs/COMPLIANCE_RISK.md` in the backend repo.
+ * Never average or otherwise merge the two into a single score — they
+ * answer different questions and a blended number would answer neither.
  */
 @Injectable({ providedIn: 'root' })
 export class RiskEngineService {
