@@ -1,50 +1,126 @@
-import { Injectable, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { AuthService, PortalUser } from './auth.service';
 
-const SESSION_STORAGE_KEY = 'aviso-portal-session';
+const TOKEN_STORAGE_KEY = 'aviso-portal-token';
+const USER_STORAGE_KEY = 'aviso-portal-user';
 
-interface PortalSession {
-  email: string;
-  remember: boolean;
-}
+export type SessionStatus = 'idle' | 'loading' | 'authenticated' | 'error';
 
 /**
- * Portal session state. NOTE: this is a client-only demo session, not real
- * authentication — see the project README. It exists so the prototype has a
- * gated "portal" experience without requiring the (out of scope, see plan)
- * backend integration.
+ * Real session state backed by the Go backend's JWT auth. Replaces the old
+ * `{email, remember}`-in-localStorage placeholder: the token and user
+ * returned by the server are now the actual source of truth for "is this
+ * visitor logged in", not just a locally-set flag.
  */
 @Injectable({ providedIn: 'root' })
 export class SessionStore {
-  private readonly session = signal<PortalSession | null>(this.readStoredSession());
+  private readonly auth = inject(AuthService);
 
-  readonly isAuthenticated = () => this.session() !== null;
-  readonly currentEmail = () => this.session()?.email ?? '';
+  private readonly status = signal<SessionStatus>('idle');
+  private readonly user = signal<PortalUser | null>(this.readStoredUser());
+  private readonly token = signal<string | null>(this.getStorage()?.getItem(TOKEN_STORAGE_KEY) ?? null);
+  private readonly errorMessage = signal<string>('');
 
-  login(email: string, remember: boolean): void {
-    const next: PortalSession = { email: email.trim(), remember };
-    this.session.set(next);
-    this.getStorage()?.setItem(SESSION_STORAGE_KEY, JSON.stringify(next));
+  readonly currentStatus = this.status.asReadonly();
+  readonly currentUser = this.user.asReadonly();
+  readonly currentError = this.errorMessage.asReadonly();
+
+  // A token cached from a previous visit counts as "authenticated" so a
+  // page refresh doesn't flash the login screen while /api/me resolves;
+  // verifySession() (called from the route guard) reconciles this against
+  // the server and logs out if the token turns out to be invalid/expired.
+  readonly isAuthenticated = computed(() => this.token() !== null);
+  readonly currentEmail = computed(() => this.user()?.email ?? '');
+
+  async login(email: string, password: string): Promise<boolean> {
+    this.status.set('loading');
+    this.errorMessage.set('');
+    try {
+      const res = await this.auth.login(email.trim(), password);
+      this.applySession(res.token, res.user);
+      return true;
+    } catch (err) {
+      this.status.set('error');
+      this.errorMessage.set(this.extractErrorMessage(err));
+      return false;
+    }
+  }
+
+  async register(name: string, email: string, password: string): Promise<boolean> {
+    this.status.set('loading');
+    this.errorMessage.set('');
+    try {
+      await this.auth.register(name.trim(), email.trim(), password);
+      // Registration does not return a token (matches the backend's
+      // /api/register response shape) — log the new account in explicitly.
+      return this.login(email, password);
+    } catch (err) {
+      this.status.set('error');
+      this.errorMessage.set(this.extractErrorMessage(err));
+      return false;
+    }
+  }
+
+  /** Re-validates the cached token against the server. Used by the route guard. */
+  async verifySession(): Promise<boolean> {
+    if (!this.token()) return false;
+    try {
+      const user = await this.auth.me();
+      this.user.set(user);
+      this.status.set('authenticated');
+      this.getStorage()?.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+      return true;
+    } catch {
+      this.logout();
+      return false;
+    }
   }
 
   logout(): void {
-    this.session.set(null);
-    this.getStorage()?.removeItem(SESSION_STORAGE_KEY);
+    this.token.set(null);
+    this.user.set(null);
+    this.status.set('idle');
+    const storage = this.getStorage();
+    storage?.removeItem(TOKEN_STORAGE_KEY);
+    storage?.removeItem(USER_STORAGE_KEY);
   }
 
-  private readStoredSession(): PortalSession | null {
-    const raw = this.getStorage()?.getItem(SESSION_STORAGE_KEY);
+  /** Read by the HTTP interceptor to attach the Authorization header. */
+  getToken(): string | null {
+    return this.token();
+  }
+
+  private applySession(token: string, user: PortalUser): void {
+    this.token.set(token);
+    this.user.set(user);
+    this.status.set('authenticated');
+    const storage = this.getStorage();
+    storage?.setItem(TOKEN_STORAGE_KEY, token);
+    storage?.setItem(USER_STORAGE_KEY, JSON.stringify(user));
+  }
+
+  private extractErrorMessage(err: unknown): string {
+    if (err instanceof HttpErrorResponse) {
+      if (typeof err.error === 'string' && err.error.trim()) return err.error.trim();
+      if (err.status === 0) return 'Cannot reach the server. Is the backend running?';
+      return err.message || 'Request failed.';
+    }
+    return 'Request failed.';
+  }
+
+  private readStoredUser(): PortalUser | null {
+    const raw = this.getStorage()?.getItem(USER_STORAGE_KEY);
     if (!raw) return null;
     try {
-      return JSON.parse(raw) as PortalSession;
+      return JSON.parse(raw) as PortalUser;
     } catch {
       return null;
     }
   }
 
   private getStorage(): Storage | null {
-    if (typeof window === 'undefined' || !window.localStorage) {
-      return null;
-    }
+    if (typeof window === 'undefined' || !window.localStorage) return null;
     return window.localStorage;
   }
 }

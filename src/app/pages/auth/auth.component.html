@@ -53,8 +53,15 @@
         </label>
       </div>
 
-      <button type="button" class="button button--primary button--block" (click)="enterPortal()">
-        {{ authMode() === 'create' ? 'Sign up for an account' : 'Login to Portal' }}
+      <p *ngIf="serverError()" class="auth-card__error" role="alert">{{ serverError() }}</p>
+
+      <button
+        type="button"
+        class="button button--primary button--block"
+        [disabled]="isSubmitting()"
+        (click)="enterPortal()"
+      >
+        {{ isSubmitting() ? 'Please wait…' : (authMode() === 'create' ? 'Sign up for an account' : 'Login to Portal') }}
       </button>
 
       <button type="button" class="button button--ghost button--block" (click)="toggleAuthMode()">
@@ -62,7 +69,7 @@
       </button>
 
       <p class="auth-card__note">
-        This is a demo login — it does not call a real backend. See the project README for details.
+        Signing in calls the real Go backend — invalid credentials are rejected, not just simulated.
       </p>
     </div>
   </section>

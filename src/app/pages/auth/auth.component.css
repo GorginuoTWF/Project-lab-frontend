@@ -221,6 +221,16 @@
   line-height: 1.5;
 }
 
+.auth-card__error {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
 .button {
   border: 0;
   border-radius: var(--radius-md);
@@ -231,6 +241,11 @@
 }
 .button:hover {
   transform: translateY(-1px);
+}
+.button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }
 .button--primary {
   background: var(--primary);

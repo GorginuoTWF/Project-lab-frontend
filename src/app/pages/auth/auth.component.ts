@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { SessionStore } from '../../core/session.store';
@@ -20,6 +20,8 @@ export class AuthPageComponent {
   private readonly toast = inject(ToastService);
 
   readonly authMode = signal<AuthMode>('create');
+  readonly isSubmitting = computed(() => this.session.currentStatus() === 'loading');
+  readonly serverError = this.session.currentError;
 
   readonly authFeatures: readonly AuthFeature[] = [
     { title: 'Bank-Grade Security', detail: 'Enterprise-grade access controls for sensitive logistics intelligence.' },
@@ -32,7 +34,7 @@ export class AuthPageComponent {
     this.authMode.update((mode) => (mode === 'create' ? 'login' : 'create'));
   }
 
-  enterPortal(): void {
+  async enterPortal(): Promise<void> {
     const email = this.authForm.email.trim();
     const password = this.authForm.password.trim();
     const requiresName = this.authMode() === 'create';
@@ -50,8 +52,16 @@ export class AuthPageComponent {
       return;
     }
 
-    this.session.login(email, this.authForm.remember);
-    this.toast.show(this.authMode() === 'create' ? 'Account provisioned.' : 'Welcome back.', 'success');
+    const succeeded = this.authMode() === 'create'
+      ? await this.session.register(this.authForm.name.trim(), email, password)
+      : await this.session.login(email, password);
+
+    if (!succeeded) {
+      this.toast.show(this.serverError() || 'Authentication failed.', 'warning');
+      return;
+    }
+
+    this.toast.show(this.authMode() === 'create' ? 'Account created — welcome.' : 'Welcome back.', 'success');
     void this.router.navigate(['lane-builder']);
   }
 }
