@@ -22,16 +22,20 @@
 
 .brand-image {
   width: 136px;
-  height: auto;
+  height: 136px;
   position: relative;
   z-index: 1;
-  /* The source logo asset is a flat green mark. It was hue-rotated -100deg
-     to match the old amber palette; now that --primary is teal (a much
-     closer neighbor to the asset's native green than amber was), only a
-     small rotation is needed to land on the new --primary tone instead of
-     the raw source green. Not verified against a rendered screenshot in
-     this environment (no browser tool available) — worth a visual check. */
-  filter: brightness(1.15) hue-rotate(25deg) saturate(1.3);
+  /* Exact recolor via mask instead of a filter/hue-rotate guess: the
+     source PNG (660x660, RGBA with real alpha) is used only as an alpha
+     mask, and the visible color is the plain --primary-strong background
+     underneath it — always pixel-exact to the current token, whatever it
+     is set to, with no eyeballing involved. This replaces the previous
+     approach (filter: hue-rotate(...)), which was tuned by guessing a
+     rotation angle and produced a visibly wrong color when the palette
+     changed to teal. */
+  background-color: var(--primary-strong);
+  -webkit-mask: url('/4viso-logo.png') no-repeat center / contain;
+  mask: url('/4viso-logo.png') no-repeat center / contain;
 }
 
 .auth-hero__copy {

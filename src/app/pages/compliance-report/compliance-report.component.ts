@@ -34,6 +34,29 @@ interface MatrixRow {
 const STATUS_LABEL = COMPLIANCE_STATUS_LABEL;
 const STATUS_ICON = COMPLIANCE_STATUS_ICON;
 
+// Companies, certification types, and products have no owner column (see
+// migrations/0002-0006) — they're a shared catalog, so the five companies
+// migrations/0009-0010 seeded for compliance-demo@example.com are already
+// visible to every authenticated user via GET /api/companies. "Load
+// demonstration example" below builds a new lane, owned by whoever clicks
+// it, that references those same shared companies/product — no backend
+// change needed, and every user gets their own copy of the walkthrough
+// instead of only being able to look at compliance-demo's.
+//
+// Dates are the exact ones the seed migrations used, not "today plus N
+// days": the compliance engine assesses against these fixed dates, and
+// reusing the same ones guarantees the same five statuses regardless of
+// when this button is actually clicked.
+const DEMO_PRODUCT_NAME = 'Cold-chain vaccine batch (demo)';
+const DEMO_DEPARTURE_DATE = '2026-09-01';
+const DEMO_STOPS: ReadonlyArray<{ companyName: string; expectedArrival: string }> = [
+  { companyName: 'Alpha Pharma Manufacturing', expectedArrival: '2026-09-03' },
+  { companyName: 'Beta Cold Warehouse', expectedArrival: '2026-09-10' },
+  { companyName: 'Gamma Freight Carrier', expectedArrival: '2026-09-15' },
+  { companyName: 'Delta Regional Distributor', expectedArrival: '2026-09-20' },
+  { companyName: 'Epsilon Cross-Dock Hub', expectedArrival: '2026-09-25' },
+];
+
 /**
  * Standalone compliance report screen — talks only to the new backend
  * compliance domain (GET /api/lanes, GET /api/lanes/{id}/risk-assessment).
@@ -67,6 +90,9 @@ export class ComplianceReportPageComponent {
   readonly assessment = signal<ComplianceAssessment | null>(null);
   readonly reportLoading = signal(false);
   readonly reportError = signal('');
+
+  readonly loadingDemoExample = signal(false);
+  readonly demoExampleError = signal('');
 
   readonly columns = computed<MatrixColumn[]>(() => {
     const seen = new Map<number, MatrixColumn>();
@@ -134,6 +160,38 @@ export class ComplianceReportPageComponent {
 
   openLane(id: number): void {
     void this.router.navigate(['compliance-report', id]);
+  }
+
+  async loadDemoExample(): Promise<void> {
+    this.loadingDemoExample.set(true);
+    this.demoExampleError.set('');
+    try {
+      const [companies, products] = await Promise.all([
+        this.complianceRisk.listCompanies(),
+        this.complianceRisk.listProducts(),
+      ]);
+
+      const product = products.find((p) => p.name === DEMO_PRODUCT_NAME);
+      if (!product) {
+        this.demoExampleError.set('Demo product not found on the backend — the seed migrations may not have run.');
+        return;
+      }
+
+      const lane = await this.complianceRisk.createLane({ productId: product.id, plannedDepartureDate: DEMO_DEPARTURE_DATE });
+
+      let sequence = 1;
+      for (const stop of DEMO_STOPS) {
+        const company = companies.find((c) => c.name === stop.companyName);
+        if (!company) continue; // seed data incomplete — skip rather than fail the whole walkthrough
+        await this.complianceRisk.createLaneStop(lane.id, { sequence: sequence++, companyId: company.id, expectedArrival: stop.expectedArrival });
+      }
+
+      void this.router.navigate(['compliance-report', lane.id]);
+    } catch {
+      this.demoExampleError.set('Could not load the demonstration example. Is the backend running?');
+    } finally {
+      this.loadingDemoExample.set(false);
+    }
   }
 
   cellFor(row: MatrixRow, column: MatrixColumn): ComplianceCell | undefined {

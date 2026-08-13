@@ -17,9 +17,17 @@
 <ng-container *ngIf="laneId() === null">
   <p *ngIf="lanesLoading()" class="empty-state-text">Loading lanes…</p>
   <p *ngIf="lanesError()" class="report-error">{{ lanesError() }}</p>
-  <p *ngIf="!lanesLoading() && !lanesError() && lanes().length === 0" class="empty-state-text">
-    No lanes yet. Create one via <code>POST /api/lanes</code>.
-  </p>
+  <div *ngIf="!lanesLoading() && !lanesError() && lanes().length === 0" class="empty-state">
+    <p class="empty-state-text">
+      You haven't sent any lanes for compliance evaluation yet. Build one in the
+      <a routerLink="/lane-builder">Lane Builder</a> and click "Evaluate Compliance" —
+      or see how it works first:
+    </p>
+    <p *ngIf="demoExampleError()" class="report-error">{{ demoExampleError() }}</p>
+    <button type="button" class="button button--ghost" [disabled]="loadingDemoExample()" (click)="loadDemoExample()">
+      {{ loadingDemoExample() ? 'Loading…' : 'Load demonstration example' }}
+    </button>
+  </div>
 
   <div class="lane-picker-list" *ngIf="lanes().length">
     <button type="button" class="lane-picker-row" *ngFor="let lane of lanes()" (click)="openLane(lane.id)">
