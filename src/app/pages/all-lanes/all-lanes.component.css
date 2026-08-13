@@ -155,7 +155,7 @@
 }
 .lane-group-card__route-row--active {
   border-color: var(--primary);
-  background: rgba(245, 165, 36, 0.08);
+  background: rgba(var(--primary-rgb), 0.08);
 }
 .lane-group-card__route-row--recommended {
   border-color: var(--good);
@@ -178,7 +178,7 @@
   color: var(--text-muted);
 }
 .route-role-badge--primary {
-  background: rgba(245, 165, 36, 0.16);
+  background: rgba(var(--primary-rgb), 0.16);
   color: var(--primary-strong);
 }
 .recommended-badge {

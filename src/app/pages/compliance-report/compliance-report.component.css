@@ -35,7 +35,7 @@
   font-size: 0.88rem;
 }
 .lane-picker-row__arrow {
-  color: var(--primary);
+  color: var(--primary-strong);
   font-weight: 700;
 }
 

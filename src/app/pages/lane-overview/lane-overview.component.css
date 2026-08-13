@@ -110,7 +110,7 @@
 }
 .route-option--active {
   border-color: var(--primary);
-  background: rgba(245, 165, 36, 0.08);
+  background: rgba(var(--primary-rgb), 0.08);
 }
 .route-option--recommended {
   border-color: var(--good);
@@ -257,7 +257,7 @@
 }
 .map-card__legend-item--active {
   border-color: var(--primary);
-  background: rgba(245, 165, 36, 0.08);
+  background: rgba(var(--primary-rgb), 0.08);
 }
 .map-card__legend-item strong {
   display: block;

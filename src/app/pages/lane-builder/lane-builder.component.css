@@ -85,7 +85,7 @@
   height: 40px;
   flex: none;
   border-radius: var(--radius-md);
-  background: rgba(245, 165, 36, 0.14);
+  background: rgba(var(--primary-rgb), 0.14);
   color: var(--primary-strong);
   display: flex;
   align-items: center;
@@ -124,7 +124,7 @@
   width: 30px;
   height: 30px;
   border-radius: var(--radius-sm);
-  background: rgba(245, 165, 36, 0.14);
+  background: rgba(var(--primary-rgb), 0.14);
   color: var(--primary-strong);
   display: flex;
   align-items: center;
@@ -319,7 +319,7 @@
 .transport-type-card--active {
   border-color: var(--primary);
   color: var(--primary-strong);
-  background: rgba(245, 165, 36, 0.1);
+  background: rgba(var(--primary-rgb), 0.1);
 }
 
 .checkpoint-remove-btn {
@@ -415,7 +415,7 @@
   color: var(--text-muted);
 }
 .compliance-status-readout__hint a {
-  color: var(--primary);
+  color: var(--primary-strong);
   text-decoration: none;
   font-weight: 600;
 }

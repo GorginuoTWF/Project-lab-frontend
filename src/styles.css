@@ -1,15 +1,20 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap');
 
 /*
-  Design tokens — "Slate & Amber" command-console theme.
+  Design tokens — "Slate & Teal" command-console theme.
   Every color used across the app should come from one of these variables,
   not a hardcoded hex value, so the palette only ever needs to change here.
 
-  Status colors (--good/--warn/--danger) are intentionally distinct from
-  --primary: the previous design reused its brand green as the "positive
-  status" color too, so a primary button and a "healthy" badge read as the
-  same signal. Here, --primary is reserved for interactive/brand elements
-  (buttons, links, active nav) and is never applied as a status color.
+  Status colors (--good/--warn/--danger/--neutral) are intentionally
+  distinct from --primary — and this matters even more now than in the
+  previous "Slate & Amber" theme: --good (valid certificate) is already a
+  bright green, so --primary deliberately is NOT another bright green.
+  It's a muted, darker teal — close enough to read as "the same family"
+  as the brand, but different enough in tone and saturation from --good
+  that a primary button and a "valid" status chip never look like the
+  same signal. --primary is reserved for interactive/brand elements
+  (buttons, links, active nav, focus rings) and is never applied as a
+  status color.
 */
 :root {
   color-scheme: dark;
@@ -27,10 +32,15 @@
   --text-muted: #9aa7c2;
   --text-faint: #6b7690;
 
-  /* Brand / interactive (never doubles as a status color) */
-  --primary: #f5a524;
-  --primary-strong: #ffc966;
-  --primary-text: #1a1200;
+  /* Brand / interactive (never doubles as a status color — see note above).
+     --primary-rgb is the same color as --primary, decomposed for use in
+     rgba()/color-mix-free glow effects (box-shadows, translucent panel
+     backgrounds) at varying opacity — keeps every one of those glows
+     tied to this single source instead of a hardcoded rgba(...) hex. */
+  --primary: #0f766e;
+  --primary-rgb: 15, 118, 110;
+  --primary-strong: #14b8a6;
+  --primary-text: #ecfdf5;
   --accent: #38bdf8;
   --accent-text: #04202c;
 
@@ -90,7 +100,7 @@ a {
 }
 
 ::selection {
-  background: rgba(245, 165, 36, 0.3);
+  background: rgba(var(--primary-rgb), 0.3);
 }
 
 /* Thin, dark-surface-friendly scrollbars (WebKit/Blink) */
@@ -165,7 +175,7 @@ a {
 .button--primary {
   background: var(--primary);
   color: var(--primary-text);
-  box-shadow: 0 12px 24px rgba(245, 165, 36, 0.2);
+  box-shadow: 0 12px 24px rgba(var(--primary-rgb), 0.2);
 }
 .button--primary:hover {
   background: var(--primary-strong);
@@ -221,7 +231,10 @@ a {
   color: var(--text-faint);
 }
 .field-required {
-  color: var(--primary);
+  /* --primary-strong, not --primary: the muted/dark --primary reads fine
+     as a button background with light text on top, but as small text
+     directly on a dark surface it falls below 4.5:1 contrast. */
+  color: var(--primary-strong);
 }
 .field input,
 .field select,
@@ -251,7 +264,7 @@ a {
 .field textarea:focus,
 .filter-select:focus {
   border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(245, 165, 36, 0.14);
+  box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.14);
 }
 .field--wide,
 .field--full {
@@ -532,8 +545,8 @@ a {
   background: var(--warn);
 }
 .timeline-card--focus {
-  border-color: rgba(245, 165, 36, 0.45);
-  box-shadow: 0 20px 48px rgba(245, 165, 36, 0.1);
+  border-color: rgba(var(--primary-rgb), 0.45);
+  box-shadow: 0 20px 48px rgba(var(--primary-rgb), 0.1);
 }
 .timeline-card__header,
 .timeline-card__plan-row {
