@@ -21,7 +21,7 @@ describe('LaneWorkspaceStore', () => {
     const draft: LaneStopDraft = {
       code: 'AMS-XD', name: 'Amsterdam Cross Dock', location: 'Amsterdam, Netherlands',
       type: 'Cross Dock', temperature: '2C - 8C', complianceStatus: 'GDP Ready', riskTag: 'Monitor',
-      leadTime: '6 Hours', laneLabel: 'Buffer', facility: 'AMS Buffer', reliability: '',
+      leadTime: '6 Hours', laneLabel: 'Buffer', facility: 'AMS Buffer',
       summary: 'Contingency buffer added for the lane.',
       planNotes: 'Pickup: Prepare pallets\nDispatch: Rebook final handoff',
     };
@@ -43,7 +43,7 @@ describe('LaneWorkspaceStore', () => {
     const initialCount = store.activeLaneStops().length;
     const incomplete: LaneStopDraft = {
       code: '', name: '', location: '', type: '', temperature: '', complianceStatus: '',
-      riskTag: '', leadTime: '', laneLabel: '', facility: '', reliability: '', summary: '', planNotes: '',
+      riskTag: '', leadTime: '', laneLabel: '', facility: '', summary: '', planNotes: '',
     };
     expect(store.saveStop(incomplete, null)).toBe(false);
     expect(store.activeLaneStops().length).toBe(initialCount);

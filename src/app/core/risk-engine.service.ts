@@ -49,12 +49,12 @@ export class RiskEngineService {
     const checkpoints = Math.max(0, stops.length - 2);
     const complexityRisk = Math.min(3, checkpoints);
 
-    // Factor 3 — Carrier reliability
+    // Factor 3 — Carrier reliability. There is no manual reliability input
+    // anymore (feature/carrier-compliance, Stage 1: a hand-typed percentage
+    // with no source was the same category of decorative field as the
+    // already-removed Performance Score) — every stop's reliability is
+    // inferred from its risk tone.
     const reliabilities = stops.map((stop) => {
-      if (stop.reliability) {
-        const r = parseFloat(stop.reliability);
-        if (!isNaN(r) && r >= 0 && r <= 100) return r;
-      }
       if (stop.riskTone === 'negative') return 68;
       if (stop.riskTone === 'warning') return 82;
       return 95;
@@ -109,7 +109,6 @@ export class RiskEngineService {
 
   deriveLegReliability(stop: LaneStop | null): string {
     if (!stop) return '95%';
-    if (stop.reliability) return stop.reliability;
     if (stop.riskTone === 'negative') return '71%';
     if (stop.riskTone === 'warning') return '84%';
     const values = ['97%', '95%', '98%', '96%'];

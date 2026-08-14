@@ -47,7 +47,6 @@ export interface LaneStop {
   laneLabel: string;
   facility: string;
   summary: string;
-  reliability?: string;
   alertNote?: string;
   planItems: PlanItem[];
   // Which backend lane_stops.sequence (see risk-assessment) this stop
@@ -70,7 +69,6 @@ export interface LaneStopDraft {
   leadTime: string;
   laneLabel: string;
   facility: string;
-  reliability: string;
   summary: string;
   planNotes: string;
 }
@@ -150,7 +148,6 @@ export interface LaneVariant {
   id: LaneVariantId;
   label: string;
   title: string;
-  shipmentId: string;
   score: string;
   duration: string;
   tone: RiskTone;
@@ -222,7 +219,6 @@ export interface LaneDraft {
   score: string;
   summary: string;
   riskTag: string;
-  shipmentId: string;
   priority: string;
   laneStatus: string;
 }
@@ -245,22 +241,31 @@ export interface BuilderCheckpoint {
   location: LogisticsLocation | null;
   temperature: string;
   certification: string;
-  // Backend company (companies table) linked to this checkpoint, and the
-  // date the shipment is expected to arrive here — both needed so the
-  // compliance engine has something to assess. Distinct from `location`,
-  // which is purely geographic (for the map) and unrelated to the
-  // compliance backend's company catalog. See lane-builder.component.ts.
+  // Backend company (companies table) linked to this checkpoint — needed
+  // so the compliance engine has something to assess. Distinct from
+  // `location`, which is purely geographic (for the map) and unrelated to
+  // the compliance backend's company catalog. See lane-builder.component.ts.
+  //
+  // There is no expectedArrival field here on purpose (feature/carrier-
+  // compliance, Stage 5): the date a shipment reaches this checkpoint is
+  // no longer typed in by hand — it's computed from the departure date
+  // plus the cumulative expected duration of every leg before it (see
+  // LaneBuilderPageComponent.builderArrivalDates), so there is nothing to
+  // store on the checkpoint itself.
   companyId: number | null;
-  expectedArrival: string;
 }
 
 export interface BuilderSegment {
   id: number;
-  carrier: string;
+  // The carrier moving cargo across this leg, picked from the companies
+  // catalog (feature/carrier-compliance, Stage 2) rather than typed as
+  // free text — a carrier is a participant in the compliance picture now,
+  // not a label. null means "not yet assigned"; see
+  // LaneBuilderPageComponent.updateSegmentCarrier.
+  carrierCompanyId: number | null;
   transportMode: string;
   leadTime: string;
   riskScore: number;
-  reliability: string;
   durationHrs: string;
 }
 

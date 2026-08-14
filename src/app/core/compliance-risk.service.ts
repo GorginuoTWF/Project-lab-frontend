@@ -48,9 +48,50 @@ export interface ComplianceCell {
   document_size_bytes: number | null;
 }
 
+// One lane_legs row on its own (feature/carrier-compliance) — separate
+// from ComplianceLegCell since a leg can have zero applicable
+// requirements (e.g. no leg-scoped requirement matches its transport
+// mode) and still needs to show up between its two stops with its
+// carrier and mode.
+export interface ComplianceLeg {
+  sequence: number;
+  from_stop_sequence: number;
+  to_stop_sequence: number;
+  carrier_company_id: number | null;
+  carrier_company_name: string | null;
+  transport_mode: string;
+  expected_duration_hours: number;
+  expected_arrival: string | null;
+}
+
+// Mirrors ComplianceCell for a (leg x requirement) pair.
+export interface ComplianceLegCell {
+  leg_sequence: number;
+  carrier_company_id: number | null;
+  carrier_company_name: string | null;
+  certification_type_id: number;
+  certification_code: string;
+  certification_name: string;
+  issuing_body: string;
+  status: ComplianceStatus;
+  reason: string;
+  expires_at: string | null;
+  evidence_source: string;
+  assessed_against: string;
+  approximate: boolean;
+
+  company_certification_id: number | null;
+  reference_number: string | null;
+  has_document: boolean;
+  document_sha256: string | null;
+  document_size_bytes: number | null;
+}
+
 export interface ComplianceSummary {
   count_by_status: Partial<Record<ComplianceStatus, number>>;
   worst_stop_sequence: number | null;
+  worst_leg_sequence: number | null;
+  worst_entity_type: 'stop' | 'leg' | '';
   worst_status: ComplianceStatus;
   unknown_count: number;
   total_cells: number;
@@ -61,6 +102,8 @@ export interface ComplianceAssessment {
   product_id: number | null;
   expiring_soon_window_days: number;
   cells: ComplianceCell[];
+  legs: ComplianceLeg[];
+  leg_cells: ComplianceLegCell[];
   summary: ComplianceSummary;
 }
 
@@ -117,6 +160,21 @@ export interface BackendLaneStop {
   lane_id: number;
   sequence: number;
   company_id: number;
+  expected_arrival: string | null;
+}
+
+// The transport connecting two consecutive stops (feature/carrier-
+// compliance) — from/to are lane_stops.sequence values, not ids, matching
+// how every other part of this API refers to a stop.
+export interface BackendLaneLeg {
+  id: number;
+  lane_id: number;
+  sequence: number;
+  from_stop_sequence: number;
+  to_stop_sequence: number;
+  carrier_company_id: number | null;
+  transport_mode: string;
+  expected_duration_hours: number;
   expected_arrival: string | null;
 }
 
@@ -183,6 +241,43 @@ export class ComplianceRiskService {
 
   deleteLaneStop(laneId: number, stopId: number): Promise<void> {
     return firstValueFrom(this.http.delete<void>(`${environment.apiUrl}/api/lanes/${laneId}/stops/${stopId}`));
+  }
+
+  // ── Lane legs (feature/carrier-compliance) — same list/create/delete
+  // shape as lane stops above, since legs are re-sent in full on every
+  // "Evaluate Compliance" the same way stops already are.
+
+  listLaneLegs(laneId: number): Promise<BackendLaneLeg[]> {
+    return firstValueFrom(this.http.get<BackendLaneLeg[]>(`${environment.apiUrl}/api/lanes/${laneId}/legs`));
+  }
+
+  createLaneLeg(
+    laneId: number,
+    input: {
+      sequence: number;
+      fromStopSequence: number;
+      toStopSequence: number;
+      carrierCompanyId: number | null;
+      transportMode: string;
+      expectedDurationHours: number;
+      expectedArrival: string | null;
+    },
+  ): Promise<BackendLaneLeg> {
+    return firstValueFrom(
+      this.http.post<BackendLaneLeg>(`${environment.apiUrl}/api/lanes/${laneId}/legs`, {
+        sequence: input.sequence,
+        from_stop_sequence: input.fromStopSequence,
+        to_stop_sequence: input.toStopSequence,
+        carrier_company_id: input.carrierCompanyId,
+        transport_mode: input.transportMode,
+        expected_duration_hours: input.expectedDurationHours,
+        expected_arrival: input.expectedArrival,
+      }),
+    );
+  }
+
+  deleteLaneLeg(laneId: number, legId: number): Promise<void> {
+    return firstValueFrom(this.http.delete<void>(`${environment.apiUrl}/api/lanes/${laneId}/legs/${legId}`));
   }
 
   // ── Certificate evidence documents (Stage 3) ────────────────────────────

@@ -63,10 +63,6 @@
       <span>Departure Date</span>
       <input type="date" [ngModel]="editorDepartureDate()" (ngModelChange)="editorDepartureDate.set($event)" [attr.min]="departureMinDate()" />
     </label>
-    <label class="field">
-      <span>Departure Time</span>
-      <input type="time" [ngModel]="editorDepartureTime()" (ngModelChange)="editorDepartureTime.set($event)" [attr.min]="editorMinTime()" />
-    </label>
   </div>
   <div class="editor-save-row">
     <button type="button" class="button button--primary" (click)="saveEditorProps()">Save Properties</button>
@@ -104,9 +100,21 @@
           <option *ngFor="let option of transportModeOptions" [ngValue]="option">{{ option }}</option>
         </select>
       </label>
-      <label class="field"><span>Carrier / Operator</span><input type="text" [(ngModel)]="stopDraft.facility" placeholder="e.g. Lufthansa Cargo" /></label>
-      <label class="field"><span>Lead Time</span><input type="text" [(ngModel)]="stopDraft.leadTime" placeholder="e.g. 10-12 Hours" /></label>
-      <label class="field"><span>Reliability</span><input type="text" [(ngModel)]="stopDraft.reliability" placeholder="e.g. 96%" /></label>
+      <label class="field">
+        <span>Carrier / Operator</span>
+        <select [(ngModel)]="stopDraft.facility">
+          <!-- A stop saved before carriers came from the catalog (feature/
+               carrier-compliance, Stage 2) may hold a free-text value that
+               matches no known carrier — shown as its own selected option
+               rather than silently dropped or overwritten, so existing
+               lanes survive the migration untouched until someone actively
+               repicks a real carrier. -->
+          <option *ngIf="stopDraft.facility && !isKnownCarrierName(stopDraft.facility)" [ngValue]="stopDraft.facility">{{ stopDraft.facility }} (custom / legacy)</option>
+          <option [ngValue]="''">Not assigned</option>
+          <option *ngFor="let c of complianceCarrierCompanies()" [ngValue]="c.name">{{ c.name }}</option>
+        </select>
+      </label>
+      <label class="field"><span>Expected Lead Time</span><input type="text" [(ngModel)]="stopDraft.leadTime" placeholder="e.g. 10-12 Hours" /></label>
       <label class="field">
         <span>Risk Level</span>
         <select [(ngModel)]="stopDraft.riskTag">
@@ -167,8 +175,8 @@
           <div><span>Mode</span><strong>{{ stop.type }}</strong></div>
           <div><span>Temp</span><strong>{{ stop.temperature }}</strong></div>
           <div><span>Certification</span><strong>{{ stop.complianceStatus }}</strong></div>
-          <div><span>Lead Time</span><strong>{{ stop.leadTime }}</strong></div>
-          <div *ngIf="editorArrivalTimes()[i]"><span>{{ i === 0 ? 'Departure' : 'Arrival' }}</span><strong class="arrival-time-value">{{ editorArrivalTimes()[i] }}</strong></div>
+          <div><span>Expected Lead Time</span><strong>{{ stop.leadTime }}</strong></div>
+          <div *ngIf="editorArrivalDates()[i]"><span>{{ i === 0 ? 'Departure' : 'Arrival' }}</span><strong class="arrival-time-value">{{ editorArrivalDates()[i] }}</strong></div>
         </div>
         <div class="timeline-card__company"><span>Company</span><strong>{{ stop.facility }}</strong></div>
         <p class="timeline-card__summary">{{ stop.summary }}</p>
@@ -202,7 +210,7 @@
   <article class="panel-card map-card">
     <div class="panel-card__header">
       <div><p class="panel-card__eyebrow">Supply Chain Map</p><h2>{{ store.activeLane().title }}</h2></div>
-      <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'">{{ store.currentShipmentId() }}</span>
+      <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'">{{ store.activeLane().laneStatus || 'Active' }}</span>
     </div>
     <app-supply-chain-map [points]="store.routeMapPoints()" [fitTrigger]="store.activeLaneId()" (markerClick)="store.selectStop($event)" />
     <div class="map-card__legend">
@@ -215,7 +223,7 @@
 
   <article class="panel-card schedule-card">
     <div class="panel-card__header">
-      <div><p class="panel-card__eyebrow">Transit Schedule</p><h2>{{ store.currentShipmentId() }}</h2></div>
+      <div><p class="panel-card__eyebrow">Transit Schedule</p><h2>{{ store.activeLane().label }}</h2></div>
     </div>
     <div class="schedule-list">
       <article *ngFor="let entry of scheduleEntries()" class="schedule-row">

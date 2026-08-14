@@ -4,7 +4,6 @@ import { FormsModule } from '@angular/forms';
 import {
   buildScheduleEntries,
   createLaneStopDraft,
-  formatDateTimeDisplay,
   getPlanItemCertification,
   getPlanItemCompany,
   getPlanItemMode,
@@ -14,6 +13,7 @@ import {
 } from '../../core/lane-format.util';
 import { LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { LaneStop, LaneStopDraft, LaneVariantId } from '../../core/models';
+import { BackendCompany, ComplianceRiskService } from '../../core/compliance-risk.service';
 import { SupplyChainMapComponent } from '../../shared/supply-chain-map/supply-chain-map.component';
 import { TransportIconComponent } from '../../shared/transport-icon/transport-icon.component';
 
@@ -34,6 +34,7 @@ interface EditorProps {
 })
 export class LaneEditorPageComponent {
   protected readonly store = inject(LaneWorkspaceStore);
+  private readonly complianceRisk = inject(ComplianceRiskService);
 
   readonly transportModeOptions: readonly string[] = ['Air Hub', 'Transit Hub', 'Ground/Reefer', 'Direct Charter', 'Final Mile Van', 'Rail Transport', 'Sea Freight', 'Warehouse Transfer'];
   readonly laneRiskOptions = ['Risk Low', 'Risk Moderate', 'Risk High', 'Watch Required'] as const;
@@ -43,32 +44,40 @@ export class LaneEditorPageComponent {
 
   readonly editorProps = signal<EditorProps>({ label: '', priority: 'Normal', laneStatus: 'Active', summary: '' });
   readonly editorDepartureDate = signal('');
-  readonly editorDepartureTime = signal('');
   readonly stopFormOpen = signal(false);
   readonly editingStopId = signal<number | null>(null);
   stopDraft: LaneStopDraft = createLaneStopDraft(undefined, this.store.routeConfig().temperature);
 
-  readonly departureMinDate = computed(() => new Date().toISOString().slice(0, 10));
-  readonly editorMinTime = computed(() => {
-    if (this.editorDepartureDate() !== this.departureMinDate()) return '00:00';
-    const n = new Date();
-    return `${n.getHours().toString().padStart(2, '0')}:${n.getMinutes().toString().padStart(2, '0')}`;
-  });
+  // Carrier picker (feature/carrier-compliance, Stage 2) — same
+  // shared companies catalog and role filter as lane-builder.component.ts.
+  private readonly complianceCompanies = signal<BackendCompany[]>([]);
+  readonly complianceCarrierCompanies = computed(() => this.complianceCompanies().filter((c) => c.role === 'carrier'));
 
-  readonly editorArrivalTimes = computed<string[]>(() => {
+  readonly departureMinDate = computed(() => new Date().toISOString().slice(0, 10));
+
+  // Departure TIME was removed (feature/carrier-compliance, Stage 1) —
+  // certificate validity is checked by date, not time of day. The arrival
+  // preview below is date-only now, driven by each stop's leadTime read
+  // as a duration in hours (same parsing as before, just no time-of-day
+  // starting point).
+  readonly editorArrivalDates = computed<string[]>(() => {
     const d = this.editorDepartureDate();
-    const t = this.editorDepartureTime();
     const stops = this.store.activeLaneStops();
-    if (!d || !t) return stops.map(() => '');
-    const [y, mo, day] = d.split('-').map(Number);
-    const [h, m] = t.split(':').map(Number);
-    let cur = new Date(y, mo - 1, day, h, m);
+    if (!d) return stops.map(() => '');
+    let cumulativeHours = 0;
+    let broken = false;
     return stops.map((stop, i) => {
-      if (i === 0) return formatDateTimeDisplay(cur);
+      if (i === 0) return d;
+      if (broken) return '';
       const hrs = parseDurationHrs(stop.leadTime);
-      if (hrs === null || hrs <= 0) return '';
-      cur = new Date(cur.getTime() + hrs * 3600000);
-      return formatDateTimeDisplay(cur);
+      if (hrs === null || hrs <= 0) {
+        broken = true;
+        return '';
+      }
+      cumulativeHours += hrs;
+      const date = new Date(`${d}T00:00:00`);
+      date.setDate(date.getDate() + Math.ceil(cumulativeHours / 24));
+      return date.toISOString().slice(0, 10);
     });
   });
 
@@ -76,6 +85,11 @@ export class LaneEditorPageComponent {
 
   constructor() {
     this.loadEditorProps();
+    void this.complianceRisk.listCompanies().then((c) => this.complianceCompanies.set(c)).catch(() => {});
+  }
+
+  isKnownCarrierName(name: string): boolean {
+    return this.complianceCarrierCompanies().some((c) => c.name === name);
   }
 
   selectLaneForEditing(laneId: LaneVariantId): void {

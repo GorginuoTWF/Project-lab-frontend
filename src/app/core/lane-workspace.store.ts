@@ -52,6 +52,12 @@ export interface CreateLaneInput {
   destQuery: string;
   checkpoints: BuilderCheckpoint[];
   segments: BuilderSegment[];
+  // Resolves a segment's carrierCompanyId to a display name — the store
+  // itself never fetches the companies catalog (that's the compliance
+  // backend's job, handled in lane-builder.component.ts), so the caller
+  // resolves names once and hands over the lookup rather than an id the
+  // store couldn't do anything with.
+  carrierNameById: ReadonlyMap<number, string>;
   builderMode: BuilderMode | null;
   builderTargetGroupId: string | null;
   // Origin/destination company assignments and the backend lane id (if
@@ -131,7 +137,6 @@ export class LaneWorkspaceStore {
     () => this.laneVariants().find((lane) => lane.id === this.activeLaneId()) ?? this.laneVariants()[0],
   );
   readonly activeLaneStops = computed(() => this.activeLane()?.stops ?? []);
-  readonly currentShipmentId = computed(() => this.activeLane()?.shipmentId ?? 'PLX-77492-BRU');
   readonly currentLaneDuration = computed(() => this.activeLane()?.duration ?? '~36 Hours');
   readonly customLaneCount = computed(() => this.customLanes().length);
 
@@ -321,12 +326,14 @@ export class LaneWorkspaceStore {
 
   createLane(input: CreateLaneInput): LaneVariantId | null {
     const {
-      draft, originLoc, destLoc, originQuery, destQuery, checkpoints, segments, builderMode, builderTargetGroupId,
+      draft, originLoc, destLoc, originQuery, destQuery, checkpoints, segments, carrierNameById, builderMode, builderTargetGroupId,
       originCompanyId, destCompanyId, complianceLaneId,
     } = input;
     const originCity = (originLoc?.city ?? originQuery).trim();
     const destCity = (destLoc?.city ?? destQuery).trim();
     const stopSequences = computeComplianceStopSequences(originCompanyId, checkpoints.map((cp) => cp.companyId), destCompanyId);
+    const carrierName = (seg: BuilderSegment | undefined): string =>
+      (seg?.carrierCompanyId !== null && seg?.carrierCompanyId !== undefined ? carrierNameById.get(seg.carrierCompanyId) : undefined) ?? 'TBD';
 
     if (!draft.label.trim()) { this.toast.show('Lane label is required.', 'warning'); return null; }
     if (!originCity) { this.toast.show('Origin location is required.', 'warning'); return null; }
@@ -347,8 +354,8 @@ export class LaneWorkspaceStore {
       id: baseSeed + 1, code: originCode, name: routeConfig.originSite.trim() || originCity, location: originLabel,
       type: seg0?.transportMode ?? 'Ground/Reefer', temperature: routeConfig.temperature, complianceStatus: 'GDP Certified',
       riskTag: 'Risk Low', riskTone: 'positive', leadTime: seg0?.leadTime || 'TBD', laneLabel: 'Origin / Manufacturer',
-      facility: seg0?.carrier || 'TBD', summary: `Origin facility at ${originLabel}.`,
-      planItems: [{ label: 'Primary transport', detail: `Company: ${seg0?.carrier || 'TBD'}   Mode: ${seg0?.transportMode || 'Ground/Reefer'}`, status: 'Low', tone: 'positive' }],
+      facility: carrierName(seg0), summary: `Origin facility at ${originLabel}.`,
+      planItems: [{ label: 'Primary transport', detail: `Company: ${carrierName(seg0)}   Mode: ${seg0?.transportMode || 'Ground/Reefer'}`, status: 'Low', tone: 'positive' }],
       complianceStopSequence: stopSequences.origin,
     });
 
@@ -362,9 +369,9 @@ export class LaneWorkspaceStore {
         id: baseSeed + idx + 2, code: cpCode, name: cpCity || `Checkpoint ${idx + 1}`, location: cpLabel || `Checkpoint ${idx + 1}`,
         type: cpSeg?.transportMode ?? 'Transit Hub', temperature: cp.temperature || routeConfig.temperature,
         complianceStatus: cp.certification || 'Pending Review', riskTag: draft.riskTag || 'Risk Low', riskTone: viaTone,
-        leadTime: cpSeg?.leadTime || 'TBD', laneLabel: 'Checkpoint', facility: cpSeg?.carrier || 'TBD',
+        leadTime: cpSeg?.leadTime || 'TBD', laneLabel: 'Checkpoint', facility: carrierName(cpSeg),
         summary: `Checkpoint at ${cpLabel || `position ${idx + 1}`}.`,
-        planItems: [{ label: 'Transit handling', detail: `Company: ${cpSeg?.carrier || 'TBD'}   Mode: ${cpSeg?.transportMode || 'Transit Hub'}`, status: viaTone === 'positive' ? 'Low' : 'Moderate', tone: viaTone }],
+        planItems: [{ label: 'Transit handling', detail: `Company: ${carrierName(cpSeg)}   Mode: ${cpSeg?.transportMode || 'Transit Hub'}`, status: viaTone === 'positive' ? 'Low' : 'Moderate', tone: viaTone }],
         complianceStopSequence: stopSequences.checkpoints[idx] ?? null,
       });
     });
@@ -373,9 +380,9 @@ export class LaneWorkspaceStore {
     stops.push({
       id: baseSeed + checkpoints.length + 2, code: destCode, name: routeConfig.destinationSite.trim() || destCity, location: destLabel,
       type: 'Final Mile Van', temperature: routeConfig.temperature, complianceStatus: 'Pending Review', riskTag: 'Risk Low', riskTone: 'positive',
-      leadTime: lastSeg?.leadTime || 'Ready', laneLabel: 'Customer / Destination', facility: lastSeg?.carrier || 'TBD',
+      leadTime: lastSeg?.leadTime || 'Ready', laneLabel: 'Customer / Destination', facility: carrierName(lastSeg),
       summary: `Destination facility at ${destLabel}.`,
-      planItems: [{ label: 'Final delivery', detail: `Company: ${lastSeg?.carrier || 'TBD'}   Mode: ${lastSeg?.transportMode || 'Final Mile Van'}`, status: 'Ready', tone: 'positive' }],
+      planItems: [{ label: 'Final delivery', detail: `Company: ${carrierName(lastSeg)}   Mode: ${lastSeg?.transportMode || 'Final Mile Van'}`, status: 'Ready', tone: 'positive' }],
       complianceStopSequence: stopSequences.destination,
     });
 
@@ -405,7 +412,7 @@ export class LaneWorkspaceStore {
 
     const customLane: LaneVariant = {
       id: laneId, label: draft.label.trim(), title: [originCode, ...checkpoints.map((cp, i) => cp.location?.code ?? `CP${i + 1}`), destCode].join(' → '),
-      shipmentId: draft.shipmentId.trim() || `PLX-${String(Date.now()).slice(-6)}`, score: draft.score.trim() || '92%',
+      score: draft.score.trim() || '92%',
       duration: draft.duration.trim() || 'TBD', tone: viaTone, summary: draft.summary.trim() || `Custom lane from ${originLabel} to ${destLabel}.`,
       isCustom: true, priority: draft.priority || 'Normal', laneStatus: draft.laneStatus || 'Active', groupId: assignedGroupId, stops,
       complianceLaneId: complianceLaneId ?? undefined,
@@ -466,7 +473,6 @@ export class LaneWorkspaceStore {
       leadTime: draft.leadTime.trim() || 'TBD',
       laneLabel: draft.laneLabel.trim() || 'Lane Stop',
       facility: draft.facility.trim() || 'Operations',
-      reliability: draft.reliability.trim() || undefined,
       summary: draft.summary.trim() || 'Manual lane update created from the planner.',
       planItems: buildPlanItemsFromDraft(draft),
     };

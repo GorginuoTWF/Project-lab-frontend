@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { GeoLookupService } from '../../core/geo-lookup.service';
-import { computeComplianceStopSequences, createLaneDraft, formatDateTimeDisplay, parseDurationHrs } from '../../core/lane-format.util';
+import { computeComplianceStopSequences, createLaneDraft, formatDateLabel, parseDurationHrs } from '../../core/lane-format.util';
 import { projectCoordinate } from '../../core/map-geometry.service';
 import { CreateLaneInput, LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { BuilderCheckpoint, BuilderMode, BuilderSegment, LaneMapPoint, LogisticsLocation, MapHub } from '../../core/models';
@@ -64,11 +64,10 @@ export class LaneBuilderPageComponent {
   readonly builderDestLoc = signal<LogisticsLocation | null>(null);
   readonly builderCheckpoints = signal<BuilderCheckpoint[]>([]);
   readonly builderSegments = signal<BuilderSegment[]>([
-    { id: 1, carrier: '', transportMode: 'Air Hub', leadTime: '', riskScore: 3, reliability: '', durationHrs: '' },
+    { id: 1, carrierCompanyId: null, transportMode: 'Air Hub', leadTime: '', riskScore: 3, durationHrs: '' },
   ]);
   readonly autocompleteKey = signal<AutocompleteTarget | null>(null);
   readonly builderDepartureDate = signal('');
-  readonly builderDepartureTime = signal('');
 
   // ── Compliance inputs (Stage 3): the data the backend engine actually
   // needs — a product (determines required certifications), and for every
@@ -79,10 +78,13 @@ export class LaneBuilderPageComponent {
   readonly complianceProducts = signal<BackendProduct[]>([]);
   readonly complianceCertTypes = signal<BackendCertificationType[]>([]);
   readonly complianceCompanies = signal<BackendCompany[]>([]);
+  // Carriers move cargo between stops, not sit at one — a narrower slice
+  // of the same catalog used for the "Compliance Company" pickers below
+  // (feature/carrier-compliance, Stage 2).
+  readonly complianceCarrierCompanies = computed(() => this.complianceCompanies().filter((c) => c.role === 'carrier'));
   readonly builderProductId = signal<number | null>(null);
   readonly builderOriginCompanyId = signal<number | null>(null);
   readonly builderDestCompanyId = signal<number | null>(null);
-  readonly builderDestArrival = signal('');
 
   readonly selectedProductRequirements = computed<BackendCertificationType[]>(() => {
     const productId = this.builderProductId();
@@ -115,31 +117,54 @@ export class LaneBuilderPageComponent {
   }
 
   readonly departureMinDate = computed(() => new Date().toISOString().slice(0, 10));
-  readonly builderMinTime = computed(() => {
-    if (this.builderDepartureDate() !== this.departureMinDate()) return '00:00';
-    const n = new Date();
-    return `${n.getHours().toString().padStart(2, '0')}:${n.getMinutes().toString().padStart(2, '0')}`;
-  });
+  // Departure TIME (as opposed to date) was removed (feature/carrier-
+  // compliance, Stage 1): certificate validity is checked by date, not
+  // time of day, so a time-of-day input answered a question nothing
+  // downstream ever asked.
   readonly builderDepartureDisplay = computed(() => {
     const d = this.builderDepartureDate();
-    const t = this.builderDepartureTime();
-    if (!d || !t) return '';
-    return formatDateTimeDisplay(new Date(`${d}T${t}`));
+    return d ? formatDateLabel(d) : '';
   });
-  readonly builderArrivalTimes = computed<string[]>(() => {
+
+  /**
+   * Arrival date at each slot after origin (checkpoint 0, checkpoint 1,
+   * ..., destination), computed as the departure date plus the cumulative
+   * expected duration of every leg up to and including that slot
+   * (feature/carrier-compliance, Stage 5) — replaces manually typing an
+   * arrival date per checkpoint. builderSegments()[i] is the leg between
+   * slot i and slot i+1 (slot 0 = origin, slots 1..checkpoints.length =
+   * checkpoints, the last slot = destination), so
+   * builderArrivalDates()[i] is the arrival date at slot i+1. A duration
+   * that hasn't been filled in (or is 0) breaks the chain from that point
+   * on — there's nothing sound to compute past a leg with an unknown
+   * length, so every slot after it reads as not-yet-computed too.
+   */
+  readonly builderArrivalDates = computed<string[]>(() => {
     const d = this.builderDepartureDate();
-    const t = this.builderDepartureTime();
-    if (!d || !t) return this.builderSegments().map(() => '');
-    const [y, mo, day] = d.split('-').map(Number);
-    const [h, m] = t.split(':').map(Number);
-    let cur = new Date(y, mo - 1, day, h, m);
+    if (!d) return this.builderSegments().map(() => '');
+    let cumulativeHours = 0;
+    let broken = false;
     return this.builderSegments().map((seg) => {
+      if (broken) return '';
       const hrs = parseDurationHrs(seg.durationHrs);
-      if (hrs === null || hrs <= 0) return '';
-      cur = new Date(cur.getTime() + hrs * 3600000);
-      return formatDateTimeDisplay(cur);
+      if (hrs === null || hrs <= 0) {
+        broken = true;
+        return '';
+      }
+      cumulativeHours += hrs;
+      const date = new Date(`${d}T00:00:00`);
+      date.setDate(date.getDate() + Math.ceil(cumulativeHours / 24));
+      return date.toISOString().slice(0, 10);
     });
   });
+
+  checkpointArrivalDate(idx: number): string {
+    return this.builderArrivalDates()[idx] ?? '';
+  }
+  destArrivalDate(): string {
+    const dates = this.builderArrivalDates();
+    return dates[dates.length - 1] ?? '';
+  }
 
   readonly autocompleteSuggestions = computed<LogisticsLocation[]>(() => {
     const key = this.autocompleteKey();
@@ -265,8 +290,8 @@ export class LaneBuilderPageComponent {
   }
 
   addBuilderCheckpoint(): void {
-    this.builderCheckpoints.update((cps) => [...cps, { id: Date.now(), query: '', location: null, temperature: '2C - 8C (Cold Chain)', certification: '', companyId: null, expectedArrival: '' }]);
-    this.builderSegments.update((segs) => [...segs, { id: Date.now() + 1, carrier: '', transportMode: 'Air Hub', leadTime: '', riskScore: 3, reliability: '', durationHrs: '' }]);
+    this.builderCheckpoints.update((cps) => [...cps, { id: Date.now(), query: '', location: null, temperature: '2C - 8C (Cold Chain)', certification: '', companyId: null }]);
+    this.builderSegments.update((segs) => [...segs, { id: Date.now() + 1, carrierCompanyId: null, transportMode: 'Air Hub', leadTime: '', riskScore: 3, durationHrs: '' }]);
   }
   removeBuilderCheckpoint(idx: number): void {
     this.builderCheckpoints.update((cps) => cps.filter((_, i) => i !== idx));
@@ -275,10 +300,13 @@ export class LaneBuilderPageComponent {
   updateSegmentMode(idx: number, modeId: string): void {
     this.builderSegments.update((segs) => { const u = [...segs]; u[idx] = { ...u[idx], transportMode: modeId }; return u; });
   }
-  updateSegmentField(idx: number, field: 'carrier' | 'leadTime' | 'reliability' | 'durationHrs', value: string): void {
+  updateSegmentCarrier(idx: number, carrierCompanyId: number | null): void {
+    this.builderSegments.update((segs) => { const u = [...segs]; u[idx] = { ...u[idx], carrierCompanyId }; return u; });
+  }
+  updateSegmentField(idx: number, field: 'leadTime' | 'durationHrs', value: string): void {
     this.builderSegments.update((segs) => { const u = [...segs]; u[idx] = { ...u[idx], [field]: value }; return u; });
   }
-  updateCheckpointField(idx: number, field: 'temperature' | 'certification' | 'expectedArrival', value: string): void {
+  updateCheckpointField(idx: number, field: 'temperature' | 'certification', value: string): void {
     this.builderCheckpoints.update((cps) => { const u = [...cps]; u[idx] = { ...u[idx], [field]: value }; return u; });
   }
   updateCheckpointCompany(idx: number, companyId: number | null): void {
@@ -289,8 +317,8 @@ export class LaneBuilderPageComponent {
     if (!this.builderOriginLoc()) this.selectOriginLoc(hub.loc);
     else if (!this.builderDestLoc()) this.selectDestLoc(hub.loc);
     else {
-      this.builderCheckpoints.update((cps) => [...cps, { id: Date.now(), query: hub.loc.city, location: hub.loc, temperature: '2C - 8C (Cold Chain)', certification: '', companyId: null, expectedArrival: '' }]);
-      this.builderSegments.update((segs) => [...segs, { id: Date.now() + 1, carrier: '', transportMode: 'Air Hub', leadTime: '', riskScore: 3, reliability: '', durationHrs: '' }]);
+      this.builderCheckpoints.update((cps) => [...cps, { id: Date.now(), query: hub.loc.city, location: hub.loc, temperature: '2C - 8C (Cold Chain)', certification: '', companyId: null }]);
+      this.builderSegments.update((segs) => [...segs, { id: Date.now() + 1, carrierCompanyId: null, transportMode: 'Air Hub', leadTime: '', riskScore: 3, durationHrs: '' }]);
     }
   }
 
@@ -347,6 +375,27 @@ export class LaneBuilderPageComponent {
         });
       }
 
+      // Legs are sent after stops for the same reason existing stops are
+      // deleted and recreated on re-evaluation above: from/to stop
+      // sequences must refer to the stops that now actually exist on this
+      // lane.
+      const existingLegs = await this.complianceRisk.listLaneLegs(laneId);
+      for (const leg of existingLegs) {
+        await this.complianceRisk.deleteLaneLeg(laneId, leg.id);
+      }
+      let legSequence = 1;
+      for (const leg of this.collectComplianceLegs()) {
+        await this.complianceRisk.createLaneLeg(laneId, {
+          sequence: legSequence++,
+          fromStopSequence: leg.fromSequence,
+          toStopSequence: leg.toSequence,
+          carrierCompanyId: leg.carrierCompanyId,
+          transportMode: leg.transportMode,
+          expectedDurationHours: leg.durationHours,
+          expectedArrival: leg.expectedArrival || null,
+        });
+      }
+
       const assessment = await this.complianceRisk.getLaneRiskAssessment(laneId);
       this.complianceAssessment.set(assessment);
     } catch {
@@ -383,23 +432,65 @@ export class LaneBuilderPageComponent {
 
   private collectComplianceStops(): Array<{ companyId: number; expectedArrival: string }> {
     const stops: Array<{ companyId: number; expectedArrival: string }> = [];
+    const arrivalDates = this.builderArrivalDates();
     const originCompany = this.builderOriginCompanyId();
     if (originCompany !== null) {
       stops.push({ companyId: originCompany, expectedArrival: this.builderDepartureDate() });
     }
-    for (const cp of this.builderCheckpoints()) {
+    this.builderCheckpoints().forEach((cp, idx) => {
       if (cp.companyId !== null) {
-        stops.push({ companyId: cp.companyId, expectedArrival: cp.expectedArrival });
+        stops.push({ companyId: cp.companyId, expectedArrival: arrivalDates[idx] ?? '' });
       }
-    }
+    });
     const destCompany = this.builderDestCompanyId();
     if (destCompany !== null) {
-      stops.push({ companyId: destCompany, expectedArrival: this.builderDestArrival() });
+      stops.push({ companyId: destCompany, expectedArrival: arrivalDates[arrivalDates.length - 1] ?? '' });
     }
     return stops;
   }
 
+  /**
+   * Legs to send alongside the stops above (feature/carrier-compliance,
+   * Stage 3+5). builderSegments()[i] is the leg between builder slot i and
+   * slot i+1 (see builderArrivalDates's doc comment for the slot
+   * numbering); it's only sent when BOTH flanking slots were actually
+   * assessed (have a company and therefore a real backend stop sequence)
+   * — a leg touching a slot that was skipped (no company assigned) has no
+   * stop on either end to attach to on the backend, so it's dropped
+   * rather than guessing which farther-away stop it should connect to.
+   * This is a deliberate simplification: the common case (every slot
+   * assigned) sends every leg; a lane with gaps sends fewer.
+   */
+  private collectComplianceLegs(): Array<{
+    fromSequence: number; toSequence: number; carrierCompanyId: number | null; transportMode: string; durationHours: number; expectedArrival: string;
+  }> {
+    const seqs = computeComplianceStopSequences(
+      this.builderOriginCompanyId(),
+      this.builderCheckpoints().map((cp) => cp.companyId),
+      this.builderDestCompanyId(),
+    );
+    const slotSequences = [seqs.origin, ...seqs.checkpoints, seqs.destination];
+    const arrivalDates = this.builderArrivalDates();
+
+    const legs: Array<{ fromSequence: number; toSequence: number; carrierCompanyId: number | null; transportMode: string; durationHours: number; expectedArrival: string }> = [];
+    this.builderSegments().forEach((seg, i) => {
+      const fromSeq = slotSequences[i];
+      const toSeq = slotSequences[i + 1];
+      if (fromSeq === null || fromSeq === undefined || toSeq === null || toSeq === undefined) return;
+      legs.push({
+        fromSequence: fromSeq,
+        toSequence: toSeq,
+        carrierCompanyId: seg.carrierCompanyId,
+        transportMode: seg.transportMode,
+        durationHours: parseDurationHrs(seg.durationHrs) ?? 0,
+        expectedArrival: arrivalDates[i] ?? '',
+      });
+    });
+    return legs;
+  }
+
   createLane(): void {
+    const carrierNameById = new Map(this.complianceCompanies().map((c) => [c.id, c.name]));
     const input: CreateLaneInput = {
       draft: this.laneDraft,
       originLoc: this.builderOriginLoc(),
@@ -408,6 +499,7 @@ export class LaneBuilderPageComponent {
       destQuery: this.destQuery(),
       checkpoints: this.builderCheckpoints(),
       segments: this.builderSegments(),
+      carrierNameById,
       builderMode: this.builderMode(),
       builderTargetGroupId: this.builderTargetGroupId(),
       originCompanyId: this.builderOriginCompanyId(),
@@ -419,7 +511,7 @@ export class LaneBuilderPageComponent {
 
     this.laneDraft = createLaneDraft(this.store.routeConfig().temperature);
     this.builderCheckpoints.set([]);
-    this.builderSegments.set([{ id: 1, carrier: '', transportMode: 'Air Hub', leadTime: '', riskScore: 3, reliability: '', durationHrs: '' }]);
+    this.builderSegments.set([{ id: 1, carrierCompanyId: null, transportMode: 'Air Hub', leadTime: '', riskScore: 3, durationHrs: '' }]);
     this.builderOriginLoc.set(null);
     this.builderDestLoc.set(null);
     this.originQuery.set('');

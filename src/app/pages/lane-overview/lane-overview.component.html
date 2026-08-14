@@ -85,7 +85,6 @@
         {{ summary.closedCount }}/{{ summary.assessedCount }} stops closed<ng-container *ngIf="summary.gapCount > 0"> · {{ summary.gapCount }} gap{{ summary.gapCount === 1 ? '' : 's' }}</ng-container>
       </strong>
     </div>
-    <div><span>Shipment ID</span><strong>{{ store.currentShipmentId() }}</strong></div>
     <div><span>Score</span><strong>{{ store.activeLane().score }}</strong></div>
   </div>
 </section>
@@ -101,7 +100,7 @@
 <section id="lane-overview-map-section" class="map-overview-grid">
   <article class="panel-card map-card">
     <div class="panel-card__header">
-      <div><p class="panel-card__eyebrow">Supply Chain Map</p><h2>{{ store.currentShipmentId() }}</h2></div>
+      <div><p class="panel-card__eyebrow">Supply Chain Map</p><h2>{{ store.activeLane().title }}</h2></div>
       <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'">{{ store.activeLane().score }}</span>
     </div>
     <app-supply-chain-map [points]="store.routeMapPoints()" [fitTrigger]="store.activeLaneId()" (markerClick)="store.selectStop($event)" />

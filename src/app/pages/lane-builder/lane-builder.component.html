@@ -161,10 +161,6 @@
         <span>Departure Date</span>
         <input type="date" [ngModel]="builderDepartureDate()" (ngModelChange)="builderDepartureDate.set($event)" [attr.min]="departureMinDate()" />
       </label>
-      <label class="field">
-        <span>Departure Time</span>
-        <input type="time" [ngModel]="builderDepartureTime()" (ngModelChange)="builderDepartureTime.set($event)" [attr.min]="builderMinTime()" />
-      </label>
       <div *ngIf="builderDepartureDisplay()" class="departure-display">
         <span class="departure-display__label">Departs</span>
         <strong>{{ builderDepartureDisplay() }}</strong>
@@ -180,14 +176,10 @@
         <p>Name the lane and set its operational classification.</p>
       </div>
     </div>
-    <div class="form-grid form-grid--3col">
+    <div class="form-grid">
       <label class="field">
         <span>Lane Label <span class="field-required">*</span></span>
         <input type="text" [(ngModel)]="laneDraft.label" placeholder="Lane 7" />
-      </label>
-      <label class="field">
-        <span>Shipment ID</span>
-        <input type="text" [(ngModel)]="laneDraft.shipmentId" placeholder="PLX-903311" />
       </label>
       <label class="field">
         <span>Product <span class="field-required">*</span></span>
@@ -274,29 +266,28 @@
               <span class="transport-type-card__label">{{ card.label }}</span>
             </button>
           </div>
-          <div class="form-grid form-grid--4col">
+          <div class="form-grid form-grid--3col">
             <label class="field">
               <span>Carrier</span>
-              <input type="text" [value]="seg.carrier" (input)="updateSegmentField(i, 'carrier', $any($event.target).value)" placeholder="e.g. DHL Freight" />
+              <select [ngModel]="seg.carrierCompanyId" (ngModelChange)="updateSegmentCarrier(i, $event)">
+                <option [ngValue]="null">Not assigned — excluded from evaluation</option>
+                <option *ngFor="let c of complianceCarrierCompanies()" [ngValue]="c.id">{{ c.name }}</option>
+              </select>
             </label>
             <label class="field">
-              <span>Lead Time</span>
+              <span>Expected Lead Time</span>
               <input type="text" [value]="seg.leadTime" (input)="updateSegmentField(i, 'leadTime', $any($event.target).value)" placeholder="e.g. 8-10 Hours" />
             </label>
             <label class="field">
-              <span>Reliability</span>
-              <input type="text" [value]="seg.reliability" (input)="updateSegmentField(i, 'reliability', $any($event.target).value)" placeholder="e.g. 97%" />
-            </label>
-            <label class="field">
-              <span>Duration (hours)</span>
+              <span>Expected Duration (Hours)</span>
               <input type="number" step="0.5" min="0" [value]="seg.durationHrs" (input)="updateSegmentField(i, 'durationHrs', $any($event.target).value)" placeholder="e.g. 10" />
             </label>
           </div>
         </div>
-        <div *ngIf="builderArrivalTimes()[i]" class="route-arrival-tag">
+        <div *ngIf="builderArrivalDates()[i]" class="route-arrival-tag">
           <span class="route-arrival-tag__icon">⬇</span>
           <span class="route-arrival-tag__label">Arrives</span>
-          <strong class="route-arrival-tag__time">{{ builderArrivalTimes()[i] }}</strong>
+          <strong class="route-arrival-tag__time">{{ builderArrivalDates()[i] }}</strong>
         </div>
 
         <div *ngIf="i < builderCheckpoints().length" class="route-builder__node route-builder__node--checkpoint">
@@ -339,7 +330,12 @@
             </label>
             <label class="field">
               <span>Expected Arrival</span>
-              <input type="date" [value]="builderCheckpoints()[i].expectedArrival" (change)="updateCheckpointField(i, 'expectedArrival', $any($event.target).value)" />
+              <!-- Computed from the departure date plus every leg's expected
+                   duration up to this point (feature/carrier-compliance,
+                   Stage 5) — not typed by hand, so it can't drift out of
+                   sync with what the compliance engine actually checked. -->
+              <input type="date" [value]="checkpointArrivalDate(i)" disabled />
+              <span *ngIf="!checkpointArrivalDate(i)" class="field-hint">Fill in a departure date and every leg duration up to here to compute this.</span>
             </label>
             <div class="stop-compliance-indicator" *ngIf="complianceCellsForStop(i).length">
               <span *ngFor="let cell of complianceCellsForStop(i)" class="status-chip" [class]="'status-chip--' + cell.status" [title]="cell.certification_code + ': ' + cell.reason">
@@ -370,7 +366,8 @@
           </label>
           <label class="field field--compact">
             <span>Expected Arrival</span>
-            <input type="date" [ngModel]="builderDestArrival()" (ngModelChange)="builderDestArrival.set($event)" />
+            <input type="date" [value]="destArrivalDate()" disabled />
+            <span *ngIf="!destArrivalDate()" class="field-hint">Fill in a departure date and every leg duration to compute this.</span>
           </label>
           <div class="stop-compliance-indicator" *ngIf="complianceCellsForStop('destination').length">
             <span *ngFor="let cell of complianceCellsForStop('destination')" class="status-chip" [class]="'status-chip--' + cell.status" [title]="cell.certification_code + ': ' + cell.reason">

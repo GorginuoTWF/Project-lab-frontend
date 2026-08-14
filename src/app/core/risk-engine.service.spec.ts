@@ -11,7 +11,7 @@ function makeStop(overrides: Partial<LaneStop> = {}): LaneStop {
 }
 
 function makeLane(stops: LaneStop[]): LaneVariant {
-  return { id: 'test-lane', label: 'Test Lane', title: 'A → B', shipmentId: 'PLX-1', score: '90%', duration: '10 Hours', tone: 'positive', summary: 'Test', stops };
+  return { id: 'test-lane', label: 'Test Lane', title: 'A → B', score: '90%', duration: '10 Hours', tone: 'positive', summary: 'Test', stops };
 }
 
 describe('RiskEngineService', () => {
@@ -31,7 +31,7 @@ describe('RiskEngineService', () => {
 
   it('keeps riskScore within 1-10 and healthScore within 0-96 regardless of input', () => {
     const riskyStops = Array.from({ length: 6 }, (_, i) =>
-      makeStop({ id: i + 1, type: 'Sea Freight', riskTone: 'negative', complianceStatus: 'Expired', reliability: '40%' }),
+      makeStop({ id: i + 1, type: 'Sea Freight', riskTone: 'negative', complianceStatus: 'Expired' }),
     );
     const profile = service.computeRiskProfile(makeLane(riskyStops), 0);
     expect(profile.riskScore).toBeGreaterThanOrEqual(1);
@@ -54,6 +54,9 @@ describe('RiskEngineService', () => {
   it('derives leg risk score/reliability consistently with a stop\'s risk tone', () => {
     expect(service.deriveLegRiskScore(null)).toBe(2);
     expect(service.deriveLegRiskScore(makeStop({ riskTone: 'negative', alertNote: 'delay' }))).toBe(8);
-    expect(service.deriveLegReliability(makeStop({ reliability: '88%' }))).toBe('88%');
+    // No manual reliability override exists anymore (feature/carrier-
+    // compliance, Stage 1) — reliability is always inferred from risk tone.
+    expect(service.deriveLegReliability(makeStop({ riskTone: 'negative' }))).toBe('71%');
+    expect(service.deriveLegReliability(makeStop({ riskTone: 'warning' }))).toBe('84%');
   });
 });

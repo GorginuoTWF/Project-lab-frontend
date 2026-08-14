@@ -146,7 +146,6 @@ export function createLaneStopDraft(stop?: LaneStop, defaultTemperature = '2C - 
     leadTime: stop?.leadTime ?? '',
     laneLabel: stop?.laneLabel ?? '',
     facility: stop?.facility ?? '',
-    reliability: stop?.reliability ?? '',
     summary: stop?.summary ?? '',
     planNotes: stop?.planItems.map((item) => `${item.label}: ${item.detail}`).join('\n') ?? 'Plan A - Standard handling: Operator: TBD   Mode: Transit Hub',
   };
@@ -168,7 +167,7 @@ export function createLaneDraft(defaultTemperature = '2C - 8C (Cold Chain)'): La
     transportMode: 'Air Hub',
     checkpointTemperature: defaultTemperature,
     checkpointCertification: '', facility: '', duration: '', score: '', summary: '',
-    riskTag: 'Risk Low', shipmentId: '', priority: 'Normal', laneStatus: 'Active',
+    riskTag: 'Risk Low', priority: 'Normal', laneStatus: 'Active',
   };
 }
 
