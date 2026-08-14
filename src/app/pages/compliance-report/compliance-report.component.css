@@ -270,6 +270,32 @@
   color: var(--text-muted);
 }
 
+/* ── Attach document (feature/product-catalog, Stage 5) ────────────────── */
+
+.attach-document {
+  display: flex;
+  flex-direction: column;
+}
+.attach-document__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+.attach-document__hint {
+  margin: 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+.attach-document__actions {
+  display: flex;
+  gap: 10px;
+}
+
 .unknown-explainer {
   display: flex;
   flex-direction: column;

@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -78,7 +79,7 @@ const DEMO_STOPS: ReadonlyArray<{ companyName: string; expectedArrival: string }
 @Component({
   selector: 'app-compliance-report-page',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink],
   templateUrl: './compliance-report.component.html',
   styleUrls: ['./compliance-report.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -113,6 +114,24 @@ export class ComplianceReportPageComponent {
   // the next one is created (or when the panel closes) — otherwise each
   // "Open document" click leaks another blob for the tab's lifetime.
   private lastDocumentObjectUrl: string | null = null;
+
+  // ── Attach document from a gap (feature/product-catalog, Stage 5) ──────
+  // Available from either detail panel (stop or leg) when the cell's
+  // status is 'unknown' or 'expired' — the two gap statuses a fresh
+  // document can actually resolve. Submitting creates or updates the
+  // underlying company_certifications row (status='held' — attaching a
+  // real certificate is the "held" case, not a not_held statement), then
+  // uploads the file, then reloads the whole report so every cell
+  // recomputes in place — no page reload, no manual re-request.
+  readonly attachFormOpen = signal(false);
+  readonly attachSubmitting = signal(false);
+  readonly attachError = signal('');
+  readonly attachReferenceNumber = signal('');
+  readonly attachEvidenceSource = signal('');
+  readonly attachIssuedAt = signal('');
+  readonly attachExpiresAt = signal('');
+  private attachFile: File | null = null;
+  readonly attachFileName = signal('');
 
   readonly columns = computed<MatrixColumn[]>(() => {
     const seen = new Map<number, MatrixColumn>();
@@ -251,18 +270,21 @@ export class ComplianceReportPageComponent {
     this.documentError.set('');
     this.selectedLegCell.set(null);
     this.selectedCell.set(cell);
+    this.closeAttachForm();
   }
 
   selectLegCell(cell: ComplianceLegCell): void {
     this.documentError.set('');
     this.selectedCell.set(null);
     this.selectedLegCell.set(cell);
+    this.closeAttachForm();
   }
 
   closeDetail(): void {
     this.selectedCell.set(null);
     this.selectedLegCell.set(null);
     this.documentError.set('');
+    this.closeAttachForm();
   }
 
   async openDocument(cell: ComplianceCell): Promise<void> {
@@ -290,6 +312,108 @@ export class ComplianceReportPageComponent {
       this.documentError.set('Could not load the document. It may not have been uploaded, or the backend is unreachable.');
     } finally {
       this.openingDocument.set(false);
+    }
+  }
+
+  canAttachDocument(status: ComplianceStatus): boolean {
+    return status === 'unknown' || status === 'expired';
+  }
+
+  openAttachForm(): void {
+    this.attachFormOpen.set(true);
+    this.attachError.set('');
+    this.attachReferenceNumber.set('');
+    this.attachEvidenceSource.set('');
+    this.attachIssuedAt.set('');
+    this.attachExpiresAt.set('');
+    this.attachFile = null;
+    this.attachFileName.set('');
+  }
+
+  closeAttachForm(): void {
+    this.attachFormOpen.set(false);
+    this.attachError.set('');
+  }
+
+  onAttachFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0] ?? null;
+    this.attachFile = file;
+    this.attachFileName.set(file?.name ?? '');
+  }
+
+  /**
+   * Resolves the (companyId, certificationTypeId, existing-row-id-or-null)
+   * triple for whichever detail panel is currently open — a stop cell's
+   * company_id, or a leg cell's carrier_company_id. A leg with no carrier
+   * assigned has nothing to attach a certification to (there's no company
+   * on either end of that gap yet), so that case returns null rather than
+   * pretending an id exists.
+   */
+  private attachTarget(): { companyId: number; certificationTypeId: number; certificationId: number | null } | null {
+    const cell = this.selectedCell();
+    if (cell) {
+      return { companyId: cell.company_id, certificationTypeId: cell.certification_type_id, certificationId: cell.company_certification_id };
+    }
+    const legCell = this.selectedLegCell();
+    if (legCell && legCell.carrier_company_id !== null) {
+      return { companyId: legCell.carrier_company_id, certificationTypeId: legCell.certification_type_id, certificationId: legCell.company_certification_id };
+    }
+    return null;
+  }
+
+  async submitAttachDocument(): Promise<void> {
+    const target = this.attachTarget();
+    if (!target) {
+      this.attachError.set('No carrier is assigned to this leg — assign one before attaching a document.');
+      return;
+    }
+    if (!this.attachFile) {
+      this.attachError.set('Choose a PDF file first.');
+      return;
+    }
+    // "срок окончания раньше даты выдачи" must be rejected client-side —
+    // but an expiry that's already in the past is explicitly NOT an
+    // error per the task (the record is created and immediately reads as
+    // expired, which is the honest result, not a failure).
+    if (this.attachIssuedAt() && this.attachExpiresAt() && this.attachExpiresAt() < this.attachIssuedAt()) {
+      this.attachError.set('Expiry date cannot be before the issue date.');
+      return;
+    }
+
+    this.attachSubmitting.set(true);
+    this.attachError.set('');
+    try {
+      const payload = {
+        companyId: target.companyId,
+        certificationTypeId: target.certificationTypeId,
+        status: 'held' as const,
+        issuedAt: this.attachIssuedAt() || null,
+        expiresAt: this.attachExpiresAt() || null,
+        referenceNumber: this.attachReferenceNumber(),
+        evidenceSource: this.attachEvidenceSource(),
+      };
+
+      let certificationId = target.certificationId;
+      if (certificationId === null) {
+        const created = await this.complianceRisk.createCompanyCertification(payload);
+        certificationId = created.id;
+      } else {
+        await this.complianceRisk.updateCompanyCertification(certificationId, payload);
+      }
+
+      await this.complianceRisk.uploadCertificationDocument(certificationId, this.attachFile);
+
+      this.closeAttachForm();
+      this.closeDetail();
+      const laneId = this.laneId();
+      if (laneId !== null) {
+        await this.loadReport(laneId);
+      }
+    } catch {
+      this.attachError.set('Could not attach the document — check it is a PDF under 10 MB and try again.');
+    } finally {
+      this.attachSubmitting.set(false);
     }
   }
 }

@@ -195,6 +195,49 @@
       {{ statusIcon[cell.status] }} {{ statusLabel[cell.status] }}
     </div>
 
+    <!-- ── Attach document (feature/product-catalog, Stage 5) ────────────
+         Available for the two gap statuses a fresh document can resolve —
+         placed before the status-specific branches below since it applies
+         in both of them. -->
+    <div class="attach-document" *ngIf="canAttachDocument(cell.status)">
+      <button type="button" class="button button--ghost" *ngIf="!attachFormOpen()" (click)="openAttachForm()">
+        Attach document
+      </button>
+      <form *ngIf="attachFormOpen()" class="attach-document__form" (ngSubmit)="submitAttachDocument()">
+        <p class="attach-document__hint">
+          Creates or updates the confirmation record as held and uploads the file as its
+          evidence — the status above recalculates immediately once saved.
+        </p>
+        <label class="field">
+          <span>File (PDF)</span>
+          <input type="file" accept="application/pdf" (change)="onAttachFileSelected($event)" />
+        </label>
+        <label class="field">
+          <span>Reference / Certificate No.</span>
+          <input type="text" [ngModel]="attachReferenceNumber()" (ngModelChange)="attachReferenceNumber.set($event)" name="attachReferenceNumber" placeholder="e.g. GDP-2026-0417" />
+        </label>
+        <label class="field">
+          <span>Issuing body</span>
+          <input type="text" [ngModel]="attachEvidenceSource()" (ngModelChange)="attachEvidenceSource.set($event)" name="attachEvidenceSource" placeholder="e.g. FAGG/AFMPS" />
+        </label>
+        <label class="field">
+          <span>Issued</span>
+          <input type="date" [ngModel]="attachIssuedAt()" (ngModelChange)="attachIssuedAt.set($event)" name="attachIssuedAt" />
+        </label>
+        <label class="field">
+          <span>Expires</span>
+          <input type="date" [ngModel]="attachExpiresAt()" (ngModelChange)="attachExpiresAt.set($event)" name="attachExpiresAt" />
+        </label>
+        <p *ngIf="attachError()" class="report-error">{{ attachError() }}</p>
+        <div class="attach-document__actions">
+          <button type="submit" class="button button--primary" [disabled]="attachSubmitting()">
+            {{ attachSubmitting() ? 'Uploading…' : 'Save and recompute status' }}
+          </button>
+          <button type="button" class="button button--ghost" (click)="closeAttachForm()" [disabled]="attachSubmitting()">Cancel</button>
+        </div>
+      </form>
+    </div>
+
     <ng-container *ngIf="cell.status !== 'unknown'; else unknownExplainer">
       <dl class="detail-fields">
         <div>
@@ -280,6 +323,49 @@
 
     <div class="status-chip" [class]="'status-chip--' + cell.status">
       {{ statusIcon[cell.status] }} {{ statusLabel[cell.status] }}
+    </div>
+
+    <!-- ── Attach document (feature/product-catalog, Stage 5) ────────────
+         Only offered once a carrier is actually assigned — with none, the
+         gap here is "no carrier", not something a document upload can
+         resolve on its own (see legUnknownExplainer below). -->
+    <div class="attach-document" *ngIf="canAttachDocument(cell.status) && cell.carrier_company_id !== null">
+      <button type="button" class="button button--ghost" *ngIf="!attachFormOpen()" (click)="openAttachForm()">
+        Attach document
+      </button>
+      <form *ngIf="attachFormOpen()" class="attach-document__form" (ngSubmit)="submitAttachDocument()">
+        <p class="attach-document__hint">
+          Creates or updates the confirmation record as held and uploads the file as its
+          evidence — the status above recalculates immediately once saved.
+        </p>
+        <label class="field">
+          <span>File (PDF)</span>
+          <input type="file" accept="application/pdf" (change)="onAttachFileSelected($event)" />
+        </label>
+        <label class="field">
+          <span>Reference / Certificate No.</span>
+          <input type="text" [ngModel]="attachReferenceNumber()" (ngModelChange)="attachReferenceNumber.set($event)" name="attachReferenceNumberLeg" placeholder="e.g. CEIV-2026-0417" />
+        </label>
+        <label class="field">
+          <span>Issuing body</span>
+          <input type="text" [ngModel]="attachEvidenceSource()" (ngModelChange)="attachEvidenceSource.set($event)" name="attachEvidenceSourceLeg" placeholder="e.g. IATA" />
+        </label>
+        <label class="field">
+          <span>Issued</span>
+          <input type="date" [ngModel]="attachIssuedAt()" (ngModelChange)="attachIssuedAt.set($event)" name="attachIssuedAtLeg" />
+        </label>
+        <label class="field">
+          <span>Expires</span>
+          <input type="date" [ngModel]="attachExpiresAt()" (ngModelChange)="attachExpiresAt.set($event)" name="attachExpiresAtLeg" />
+        </label>
+        <p *ngIf="attachError()" class="report-error">{{ attachError() }}</p>
+        <div class="attach-document__actions">
+          <button type="submit" class="button button--primary" [disabled]="attachSubmitting()">
+            {{ attachSubmitting() ? 'Uploading…' : 'Save and recompute status' }}
+          </button>
+          <button type="button" class="button button--ghost" (click)="closeAttachForm()" [disabled]="attachSubmitting()">Cancel</button>
+        </div>
+      </form>
     </div>
 
     <ng-container *ngIf="cell.status !== 'unknown'; else legUnknownExplainer">
