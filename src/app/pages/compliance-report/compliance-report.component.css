@@ -165,6 +165,26 @@
   max-width: 220px;
 }
 
+.compliance-matrix__na {
+  color: var(--text-faint);
+}
+
+/* ── Legs (feature/carrier-compliance, Stage 6) ─────────────────────────── */
+
+.compliance-legs {
+  margin-top: 28px;
+}
+.compliance-legs__title {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+.compliance-legs__hint {
+  margin: 0 0 14px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  max-width: 68ch;
+}
+
 /* ── Matrix cell trigger + detail panel ─────────────────────────────────
    Clicking a matrix cell opens a side panel with the full record: cert
    type, number, issuer, dates, evidence source, checksum, and an "Open

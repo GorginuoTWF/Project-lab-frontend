@@ -9,6 +9,8 @@ import {
   COMPLIANCE_STATUS_LABEL,
   ComplianceAssessment,
   ComplianceCell,
+  ComplianceLeg,
+  ComplianceLegCell,
   ComplianceRiskService,
   ComplianceStatus,
 } from '../../core/compliance-risk.service';
@@ -29,6 +31,15 @@ interface MatrixRow {
   stopSequence: number;
   companyName: string;
   cellsByCertType: Map<number, ComplianceCell>;
+}
+
+// A leg row for its own mini-matrix below the stop matrix — carries the
+// leg's own data (carrier, mode, duration) regardless of whether any
+// requirement actually applies to it, since Stage 6 wants a leg with zero
+// applicable requirements shown too, not hidden.
+interface LegRow {
+  leg: ComplianceLeg;
+  cellsByCertType: Map<number, ComplianceLegCell>;
 }
 
 const STATUS_LABEL = COMPLIANCE_STATUS_LABEL;
@@ -95,6 +106,7 @@ export class ComplianceReportPageComponent {
   readonly demoExampleError = signal('');
 
   readonly selectedCell = signal<ComplianceCell | null>(null);
+  readonly selectedLegCell = signal<ComplianceLegCell | null>(null);
   readonly openingDocument = signal(false);
   readonly documentError = signal('');
   // Tracks the most recently created blob: URL so it can be revoked before
@@ -123,6 +135,31 @@ export class ComplianceReportPageComponent {
       row.cellsByCertType.set(cell.certification_type_id, cell);
     }
     return [...byStop.values()].sort((a, b) => a.stopSequence - b.stopSequence);
+  });
+
+  // Legs section (feature/carrier-compliance, Stage 6) — a separate
+  // mini-matrix below the stop one, since a leg's required certifications
+  // (e.g. an air-only one) are frequently a different set from the stops'.
+  readonly legColumns = computed<MatrixColumn[]>(() => {
+    const seen = new Map<number, MatrixColumn>();
+    for (const cell of this.assessment()?.leg_cells ?? []) {
+      if (!seen.has(cell.certification_type_id)) {
+        seen.set(cell.certification_type_id, { certificationTypeId: cell.certification_type_id, code: cell.certification_code });
+      }
+    }
+    return [...seen.values()].sort((a, b) => a.code.localeCompare(b.code));
+  });
+
+  readonly legRows = computed<LegRow[]>(() => {
+    const byLeg = new Map<number, LegRow>();
+    for (const leg of this.assessment()?.legs ?? []) {
+      byLeg.set(leg.sequence, { leg, cellsByCertType: new Map() });
+    }
+    for (const cell of this.assessment()?.leg_cells ?? []) {
+      const row = byLeg.get(cell.leg_sequence);
+      if (row) row.cellsByCertType.set(cell.certification_type_id, cell);
+    }
+    return [...byLeg.values()].sort((a, b) => a.leg.sequence - b.leg.sequence);
   });
 
   constructor() {
@@ -206,24 +243,44 @@ export class ComplianceReportPageComponent {
     return row.cellsByCertType.get(column.certificationTypeId);
   }
 
+  legCellFor(row: LegRow, column: MatrixColumn): ComplianceLegCell | undefined {
+    return row.cellsByCertType.get(column.certificationTypeId);
+  }
+
   selectCell(cell: ComplianceCell): void {
     this.documentError.set('');
+    this.selectedLegCell.set(null);
     this.selectedCell.set(cell);
+  }
+
+  selectLegCell(cell: ComplianceLegCell): void {
+    this.documentError.set('');
+    this.selectedCell.set(null);
+    this.selectedLegCell.set(cell);
   }
 
   closeDetail(): void {
     this.selectedCell.set(null);
+    this.selectedLegCell.set(null);
     this.documentError.set('');
   }
 
   async openDocument(cell: ComplianceCell): Promise<void> {
-    if (cell.company_certification_id === null) {
+    await this.openDocumentById(cell.company_certification_id);
+  }
+
+  async openLegDocument(cell: ComplianceLegCell): Promise<void> {
+    await this.openDocumentById(cell.company_certification_id);
+  }
+
+  private async openDocumentById(companyCertificationId: number | null): Promise<void> {
+    if (companyCertificationId === null) {
       return;
     }
     this.openingDocument.set(true);
     this.documentError.set('');
     try {
-      const url = await this.complianceRisk.getCertificationDocumentUrl(cell.company_certification_id);
+      const url = await this.complianceRisk.getCertificationDocumentUrl(companyCertificationId);
       if (this.lastDocumentObjectUrl) {
         URL.revokeObjectURL(this.lastDocumentObjectUrl);
       }

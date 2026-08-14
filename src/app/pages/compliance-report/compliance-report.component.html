@@ -47,9 +47,13 @@
   <ng-container *ngIf="assessment() as report">
     <div class="compliance-summary">
       <div class="summary-card">
-        <span class="summary-card__label">Worst stop</span>
+        <span class="summary-card__label">Worst finding</span>
         <span class="summary-card__value">
-          {{ report.summary.worst_stop_sequence !== null ? 'Stop #' + report.summary.worst_stop_sequence : '—' }}
+          <ng-container [ngSwitch]="report.summary.worst_entity_type">
+            <ng-container *ngSwitchCase="'stop'">Stop #{{ report.summary.worst_stop_sequence }}</ng-container>
+            <ng-container *ngSwitchCase="'leg'">Leg #{{ report.summary.worst_leg_sequence }}</ng-container>
+            <ng-container *ngSwitchDefault>—</ng-container>
+          </ng-container>
         </span>
         <span class="status-chip" [class]="'status-chip--' + report.summary.worst_status">
           {{ statusIcon[report.summary.worst_status] }} {{ statusLabel[report.summary.worst_status] }}
@@ -107,6 +111,53 @@
           </tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- ── Legs ─────────────────────────────────────────────────────────── -->
+    <div *ngIf="report.legs.length" class="compliance-legs">
+      <h2 class="compliance-legs__title">Legs</h2>
+      <p class="compliance-legs__hint">
+        The carrier moving cargo between two stops — checked against certifications the same way a stop's
+        company is. A leg with no cells for a given certification either doesn't require it (e.g. a
+        ground leg skipped by an air-only requirement) or has no carrier assigned yet.
+      </p>
+      <div class="compliance-matrix-wrap">
+        <table class="compliance-matrix">
+          <thead>
+            <tr>
+              <th>Leg</th>
+              <th>Carrier</th>
+              <th>Mode</th>
+              <th>Duration</th>
+              <th *ngFor="let column of legColumns()">{{ column.code }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of legRows()">
+              <td class="compliance-matrix__stop">#{{ row.leg.from_stop_sequence }} → #{{ row.leg.to_stop_sequence }}</td>
+              <td class="compliance-matrix__company">{{ row.leg.carrier_company_name || 'Not assigned' }}</td>
+              <td>{{ row.leg.transport_mode || '—' }}</td>
+              <td>{{ row.leg.expected_duration_hours }}h</td>
+              <td *ngFor="let column of legColumns()">
+                <ng-container *ngIf="legCellFor(row, column) as cell; else legCellNotApplicable">
+                  <button type="button" class="matrix-cell-trigger" (click)="selectLegCell(cell)">
+                    <div class="status-chip" [class]="'status-chip--' + cell.status" [title]="cell.reason">
+                      {{ statusIcon[cell.status] }} {{ statusLabel[cell.status] }}
+                    </div>
+                    <div class="compliance-matrix__meta">
+                      <span *ngIf="cell.expires_at">expires {{ cell.expires_at }}</span>
+                      <span>assessed against {{ cell.assessed_against }}<ng-container *ngIf="cell.approximate"> (approximate)</ng-container></span>
+                    </div>
+                  </button>
+                </ng-container>
+                <ng-template #legCellNotApplicable>
+                  <span class="compliance-matrix__na">—</span>
+                </ng-template>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </ng-container>
 </ng-container>
@@ -192,6 +243,93 @@
         <p>
           To close this gap: record a company_certifications entry for this company and certification
           type — either confirming it's held (with a supporting document) or explicitly not held.
+        </p>
+      </div>
+    </ng-template>
+  </aside>
+</div>
+
+<!-- ── Leg cell detail panel ───────────────────────────────────────────── -->
+<div class="detail-overlay" *ngIf="selectedLegCell() as cell" (click)="closeDetail()">
+  <aside class="detail-panel" (click)="$event.stopPropagation()">
+    <div class="detail-panel__header">
+      <div>
+        <p class="page-eyebrow">Leg #{{ cell.leg_sequence }} — {{ cell.carrier_company_name || 'No carrier assigned' }}</p>
+        <h2>{{ cell.certification_name || cell.certification_code }}</h2>
+      </div>
+      <button type="button" class="button button--ghost" (click)="closeDetail()">Close</button>
+    </div>
+
+    <div class="status-chip" [class]="'status-chip--' + cell.status">
+      {{ statusIcon[cell.status] }} {{ statusLabel[cell.status] }}
+    </div>
+
+    <ng-container *ngIf="cell.status !== 'unknown'; else legUnknownExplainer">
+      <dl class="detail-fields">
+        <div>
+          <dt>Certification</dt>
+          <dd>{{ cell.certification_code }} — {{ cell.certification_name }}</dd>
+        </div>
+        <div>
+          <dt>Issuing body</dt>
+          <dd>{{ cell.issuing_body || '—' }}</dd>
+        </div>
+        <div *ngIf="cell.reference_number">
+          <dt>Reference / Certificate No.</dt>
+          <dd>{{ cell.reference_number }}</dd>
+        </div>
+        <div *ngIf="cell.expires_at">
+          <dt>Expires</dt>
+          <dd>{{ cell.expires_at }}</dd>
+        </div>
+        <div>
+          <dt>Evidence source</dt>
+          <dd>{{ cell.evidence_source || '—' }}</dd>
+        </div>
+        <div>
+          <dt>Assessed against</dt>
+          <dd>
+            {{ cell.assessed_against }}
+            <ng-container *ngIf="cell.approximate"> (approximate — departure date used, no arrival date on file)</ng-container>
+          </dd>
+        </div>
+        <div *ngIf="cell.document_sha256" class="detail-fields__checksum">
+          <dt>Document checksum (SHA-256)</dt>
+          <dd>{{ cell.document_sha256 }}</dd>
+        </div>
+      </dl>
+
+      <p *ngIf="documentError()" class="report-error">{{ documentError() }}</p>
+
+      <button
+        type="button"
+        class="button button--primary"
+        *ngIf="cell.has_document"
+        [disabled]="openingDocument()"
+        (click)="openLegDocument(cell)"
+      >
+        {{ openingDocument() ? 'Opening…' : 'Open document' }}
+      </button>
+      <p *ngIf="!cell.has_document" class="empty-state-text">
+        No document is on file for this record — the status above is based on the evidence source noted
+        alone, without a certificate or statement to view.
+      </p>
+    </ng-container>
+
+    <ng-template #legUnknownExplainer>
+      <div class="unknown-explainer">
+        <p *ngIf="cell.carrier_company_id === null">
+          No carrier has been assigned to this leg yet — there's nothing to check against a certification
+          record because there's no company on file for this leg at all.
+        </p>
+        <p *ngIf="cell.carrier_company_id !== null">
+          There is no confirmation record at all for <strong>{{ cell.carrier_company_name }}</strong> and
+          <strong>{{ cell.certification_code }}</strong> — nobody has checked yet, and nothing has been
+          uploaded. This is different from a refusal: it isn't "not held", it's "not looked at".
+        </p>
+        <p>
+          To close this gap: assign a carrier to this leg (if none is set), then record a
+          company_certifications entry for that carrier and certification type.
         </p>
       </div>
     </ng-template>
