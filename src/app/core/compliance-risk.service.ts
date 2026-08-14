@@ -95,6 +95,12 @@ export interface ComplianceSummary {
   worst_status: ComplianceStatus;
   unknown_count: number;
   total_cells: number;
+  // True when the lane's product has zero product_requirements rows —
+  // "certificates not required" (feature/product-catalog), a real third
+  // outcome distinct from both a clean pass and an evidence gap. Also
+  // true when no product is selected at all — callers should check
+  // product_id first.
+  no_requirements: boolean;
 }
 
 export interface ComplianceAssessment {
@@ -135,10 +141,24 @@ export interface BackendCompany {
   role: 'manufacturer' | 'warehouse' | 'carrier' | 'distributor';
 }
 
+// One product_requirements row (feature/product-catalog) — which
+// certification is required, and whether it's checked at the stop, the
+// leg, or both. transport_mode, when non-empty, further restricts a
+// leg-scoped requirement to legs of that exact mode.
+export interface BackendProductRequirement {
+  certification_type_id: number;
+  applies_to: 'stop' | 'leg' | 'both';
+  transport_mode: string;
+}
+
 export interface BackendProduct {
   id: number;
   name: string;
+  // Derived convenience view of requirements (every required
+  // certification_type_id, regardless of scope) — kept for callers that
+  // only need "which certs", not where they apply.
   required_certification_type_ids: number[];
+  requirements: BackendProductRequirement[];
 }
 
 export interface BackendCertificationType {
@@ -146,6 +166,26 @@ export interface BackendCertificationType {
   code: string;
   name: string;
   issuing_body: string;
+}
+
+// Mirrors company_certifications.go's CompanyCertification JSON shape.
+export interface BackendCompanyCertification {
+  id: number;
+  company_id: number;
+  certification_type_id: number;
+  status: 'held' | 'not_held';
+  issued_at: string | null;
+  expires_at: string | null;
+  reference_number: string;
+  evidence_source: string;
+  recorded_by: number | null;
+  recorded_at: string;
+  document_mime_type: string | null;
+  document_size_bytes: number | null;
+  document_sha256: string | null;
+  document_uploaded_by: number | null;
+  document_uploaded_at: string | null;
+  has_document: boolean;
 }
 
 export interface BackendLane {
@@ -295,5 +335,71 @@ export class ComplianceRiskService {
       }),
     );
     return URL.createObjectURL(blob);
+  }
+
+  // ── Attaching evidence from a report gap (feature/product-catalog,
+  // Stage 5) — createCompanyCertification/updateCompanyCertification set
+  // the record's own fields (status/dates/reference number); the record
+  // must exist before uploadCertificationDocument can attach a file to
+  // it, so the "unknown" case (no row at all) creates one first while the
+  // "expired" case (row already exists) updates the existing one instead
+  // of creating a duplicate.
+
+  createCompanyCertification(input: {
+    companyId: number;
+    certificationTypeId: number;
+    status: 'held' | 'not_held';
+    issuedAt: string | null;
+    expiresAt: string | null;
+    referenceNumber: string;
+    evidenceSource: string;
+  }): Promise<BackendCompanyCertification> {
+    return firstValueFrom(
+      this.http.post<BackendCompanyCertification>(`${environment.apiUrl}/api/company-certifications`, {
+        company_id: input.companyId,
+        certification_type_id: input.certificationTypeId,
+        status: input.status,
+        issued_at: input.issuedAt,
+        expires_at: input.expiresAt,
+        reference_number: input.referenceNumber,
+        evidence_source: input.evidenceSource,
+      }),
+    );
+  }
+
+  updateCompanyCertification(
+    id: number,
+    input: {
+      companyId: number;
+      certificationTypeId: number;
+      status: 'held' | 'not_held';
+      issuedAt: string | null;
+      expiresAt: string | null;
+      referenceNumber: string;
+      evidenceSource: string;
+    },
+  ): Promise<BackendCompanyCertification> {
+    return firstValueFrom(
+      this.http.put<BackendCompanyCertification>(`${environment.apiUrl}/api/company-certifications/${id}`, {
+        company_id: input.companyId,
+        certification_type_id: input.certificationTypeId,
+        status: input.status,
+        issued_at: input.issuedAt,
+        expires_at: input.expiresAt,
+        reference_number: input.referenceNumber,
+        evidence_source: input.evidenceSource,
+      }),
+    );
+  }
+
+  // Multipart upload — the file's signature, size, and checksum are all
+  // verified/computed server-side (certificate_documents.go); this call
+  // just carries the bytes over.
+  uploadCertificationDocument(id: number, file: File): Promise<BackendCompanyCertification> {
+    const formData = new FormData();
+    formData.append('file', file);
+    return firstValueFrom(
+      this.http.post<BackendCompanyCertification>(`${environment.apiUrl}/api/company-certifications/${id}/document`, formData),
+    );
   }
 }

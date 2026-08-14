@@ -189,9 +189,44 @@
         </select>
       </label>
     </div>
-    <p *ngIf="selectedProductRequirements().length" class="compliance-requirements-hint">
-      Requires: <span *ngFor="let req of selectedProductRequirements(); let last = last">{{ req.code }}<ng-container *ngIf="!last">, </ng-container></span>
-    </p>
+    <!--
+      Requirements are shown as soon as a product is picked — the user
+      should know what's expected of the chain BEFORE clicking "Evaluate
+      Compliance", not only after (feature/product-catalog, Stage 2). A
+      product with zero requirements reads as "requires nothing", a real
+      outcome on its own (Stage 3) — never as an empty/loading gap.
+    -->
+    <div class="field compliance-requirements-panel" *ngIf="selectedProduct() as product">
+      <span class="field__label">Certification Requirements — {{ product.name }}</span>
+
+      <ul class="compliance-requirements-list" *ngIf="selectedProductRequirementDetails().length">
+        <li *ngFor="let req of selectedProductRequirementDetails()">
+          <strong>{{ req.certType.code }}</strong> — {{ req.certType.name }}
+          <span class="compliance-requirements-scope">
+            ({{ req.appliesTo === 'both' ? 'stop & leg' : req.appliesTo }}<ng-container *ngIf="req.transportMode"> · {{ req.transportMode }} only</ng-container>)
+          </span>
+        </li>
+      </ul>
+      <p *ngIf="!selectedProductRequirementDetails().length" class="compliance-requirements-none">
+        <span class="status-chip status-chip--valid">✓ Certificates not required</span>
+        This product has no certification requirements on file.
+      </p>
+
+      <div class="compliance-gaps" *ngIf="complianceAssessment() as report">
+        <ng-container *ngIf="nonCompliantParticipants().length">
+          <p class="compliance-gaps__title">Doesn't comply:</p>
+          <ul class="compliance-gaps__list">
+            <li *ngFor="let gap of nonCompliantParticipants()">
+              <span class="status-chip status-chip--sm" [class]="'status-chip--' + gap.status">{{ complianceStatusIcon[gap.status] }} {{ gap.certCode }}</span>
+              {{ gap.label }} — {{ gap.reason }}
+            </li>
+          </ul>
+        </ng-container>
+        <p *ngIf="!nonCompliantParticipants().length && selectedProductRequirementDetails().length" class="compliance-gaps__clear">
+          Every checked participant complies.
+        </p>
+      </div>
+    </div>
 
     <!--
       Compliance status is computed on the backend from certificate records
@@ -206,13 +241,19 @@
         <span class="compliance-status-readout__hint">Send the lane for compliance evaluation to compute this from real certificate records.</span>
       </div>
       <div class="compliance-status-readout" *ngIf="complianceAssessment() as report">
-        <span class="status-chip" [class]="'status-chip--' + report.summary.worst_status">
-          {{ complianceStatusIcon[report.summary.worst_status] }} {{ complianceStatusLabel[report.summary.worst_status] }}
-        </span>
-        <span class="compliance-status-readout__hint">
-          {{ report.summary.unknown_count }} of {{ report.summary.total_cells }} certificate checks unresolved.
-          <a [routerLink]="['/compliance-report', report.lane_id]">View full report →</a>
-        </span>
+        <ng-container *ngIf="report.summary.no_requirements; else assessedStatus">
+          <span class="status-chip status-chip--valid">✓ Certificates not required</span>
+          <span class="compliance-status-readout__hint">Nothing to check for this product — not the same as unresolved.</span>
+        </ng-container>
+        <ng-template #assessedStatus>
+          <span class="status-chip" [class]="'status-chip--' + report.summary.worst_status">
+            {{ complianceStatusIcon[report.summary.worst_status] }} {{ complianceStatusLabel[report.summary.worst_status] }}
+          </span>
+          <span class="compliance-status-readout__hint">
+            {{ report.summary.unknown_count }} of {{ report.summary.total_cells }} certificate checks unresolved.
+            <a [routerLink]="['/compliance-report', report.lane_id]">View full report →</a>
+          </span>
+        </ng-template>
       </div>
       <p *ngIf="complianceEvaluationError()" class="report-error">{{ complianceEvaluationError() }}</p>
       <button type="button" class="button button--ghost button--sm compliance-evaluate-btn" [disabled]="isEvaluatingCompliance()" (click)="evaluateCompliance()">

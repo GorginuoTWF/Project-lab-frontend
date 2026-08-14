@@ -45,6 +45,23 @@
   <p *ngIf="reportError()" class="report-error">{{ reportError() }}</p>
 
   <ng-container *ngIf="assessment() as report">
+    <!--
+      "Certificates not required" (feature/product-catalog, Stage 3) is
+      its own outcome — a lane whose product has zero requirements would
+      otherwise render as an empty 0-column matrix, indistinguishable at
+      a glance from a broken/loading report. no_requirements says so
+      explicitly instead of leaving the reader to infer it from a blank
+      table.
+    -->
+    <div *ngIf="report.summary.no_requirements" class="empty-state">
+      <p class="empty-state-text">
+        <span class="status-chip status-chip--valid">✓ Certificates not required</span>
+        This lane's product has no certification requirements on file — there is nothing to
+        check for any stop or leg, which is different from an unresolved gap.
+      </p>
+    </div>
+
+    <ng-container *ngIf="!report.summary.no_requirements">
     <div class="compliance-summary">
       <div class="summary-card">
         <span class="summary-card__label">Worst finding</span>
@@ -159,6 +176,7 @@
         </table>
       </div>
     </div>
+    </ng-container>
   </ng-container>
 </ng-container>
 

@@ -15,7 +15,9 @@ import {
   COMPLIANCE_STATUS_LABEL,
   ComplianceAssessment,
   ComplianceCell,
+  ComplianceLegCell,
   ComplianceRiskService,
+  ComplianceStatus,
 } from '../../core/compliance-risk.service';
 import { SupplyChainMapComponent } from '../../shared/supply-chain-map/supply-chain-map.component';
 import { TransportIconComponent } from '../../shared/transport-icon/transport-icon.component';
@@ -86,13 +88,58 @@ export class LaneBuilderPageComponent {
   readonly builderOriginCompanyId = signal<number | null>(null);
   readonly builderDestCompanyId = signal<number | null>(null);
 
-  readonly selectedProductRequirements = computed<BackendCertificationType[]>(() => {
+  // The selected product, resolved from the fetched catalog — null both
+  // before any product is picked and while the catalog is still loading;
+  // callers must not conflate the two (see selectedProductRequirementDetails
+  // vs. the "no product chosen yet" case in the template).
+  readonly selectedProduct = computed<BackendProduct | null>(() => {
     const productId = this.builderProductId();
-    if (productId === null) return [];
-    const product = this.complianceProducts().find((p) => p.id === productId);
+    if (productId === null) return null;
+    return this.complianceProducts().find((p) => p.id === productId) ?? null;
+  });
+
+  /**
+   * What the selected product actually requires, resolved to full
+   * certification-type info plus where each requirement applies
+   * (feature/product-catalog, Stage 2) — shown right after picking a
+   * product, before "Evaluate Compliance" is ever clicked, so the user
+   * knows what's expected of them up front rather than only after the
+   * fact. An empty array with a product selected means "requires
+   * nothing" (Stage 3's own outcome), not "still loading".
+   */
+  readonly selectedProductRequirementDetails = computed<
+    Array<{ certType: BackendCertificationType; appliesTo: 'stop' | 'leg' | 'both'; transportMode: string }>
+  >(() => {
+    const product = this.selectedProduct();
     if (!product) return [];
     const byId = new Map(this.complianceCertTypes().map((ct) => [ct.id, ct]));
-    return product.required_certification_type_ids.map((id) => byId.get(id)).filter((ct): ct is BackendCertificationType => !!ct);
+    return product.requirements
+      .map((req) => {
+        const certType = byId.get(req.certification_type_id);
+        return certType ? { certType, appliesTo: req.applies_to, transportMode: req.transport_mode } : null;
+      })
+      .filter((entry): entry is { certType: BackendCertificationType; appliesTo: 'stop' | 'leg' | 'both'; transportMode: string } => entry !== null);
+  });
+
+  /**
+   * After evaluation, who among the assessed stops/legs falls short of a
+   * requirement — surfaced right next to the requirements list above
+   * rather than only in the per-stop chips, so "what's expected" and
+   * "who isn't meeting it" read as one picture (Stage 2's "и — после
+   * оценки — кто из участников этому не соответствует").
+   */
+  readonly nonCompliantParticipants = computed<
+    Array<{ label: string; certCode: string; status: ComplianceStatus; reason: string }>
+  >(() => {
+    const assessment = this.complianceAssessment();
+    if (!assessment) return [];
+    const stopEntries = assessment.cells
+      .filter((c) => c.status !== 'valid')
+      .map((c) => ({ label: `Stop #${c.stop_sequence} — ${c.company_name}`, certCode: c.certification_code, status: c.status, reason: c.reason }));
+    const legEntries = assessment.leg_cells
+      .filter((c: ComplianceLegCell) => c.status !== 'valid')
+      .map((c) => ({ label: `Leg #${c.leg_sequence} — ${c.carrier_company_name ?? 'no carrier assigned'}`, certCode: c.certification_code, status: c.status, reason: c.reason }));
+    return [...stopEntries, ...legEntries];
   });
 
   // ── Compliance evaluation (Stage 2): sends the route above to the
