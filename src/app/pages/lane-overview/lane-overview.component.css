@@ -376,6 +376,17 @@
   color: var(--text-muted);
   font-size: 0.84rem;
 }
+.transport-flow-leg__available-modes {
+  margin: 8px 0 0;
+  font-size: 0.74rem;
+  color: var(--text-faint);
+  cursor: help;
+}
+.transport-flow-leg__available-modes span {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-right: 4px;
+}
 .transport-flow-leg__risk--warn {
   color: var(--warn) !important;
 }

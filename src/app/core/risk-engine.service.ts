@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { TRANSPORT_MODE_RISK_MAP } from './demo-data';
-import { LaneStop, LaneVariant, RiskTone, RouteRiskProfile } from './models';
+import { LaneStop, LaneVariant, RiskTone, RouteRiskProfile, SiteCapabilityRiskFlag } from './models';
+import { deriveSiteCapabilityRiskFlags, isControlledSubstanceText } from './site-attributes.util';
 
 /**
  * Client-side OPERATIONAL risk scoring engine: derives a composite 1–10
@@ -29,7 +30,7 @@ export class RiskEngineService {
       return {
         riskScore: 1, healthScore: 91, riskClass: 'Low Risk', tone: 'positive',
         modeRisk: 0, complexityRisk: 0, reliabilityRisk: 0, lengthRisk: 0, backupFactor: -1.5,
-        avgReliability: 100, backupCount,
+        avgReliability: 100, backupCount, siteCapabilityRisk: 0, siteCapabilityFlags: [],
       };
     }
 
@@ -74,8 +75,23 @@ export class RiskEngineService {
     // Factor 5 — Backup availability (negative value = reduces risk)
     const backupFactor = backupCount >= 2 ? -1.5 : backupCount === 1 ? -0.7 : 1.5;
 
+    // Factor 6 — Site capability mismatch (Task 6, feature/ui-fixes-and-
+    // route-estimate): a cold-chain stop whose site storage isn't
+    // cold_chain_2_8, or (independently) every stop on a controlled-
+    // substance lane whose site isn't a controlled_substance_vault. Storage
+    // type itself is a deterministic, demo-quality stand-in (see
+    // site-attributes.util.ts's own doc comment on why — neither
+    // `companies` nor `products` has a real column for this in the
+    // backend), but this factor's EFFECT on riskScore/healthScore below is
+    // real, not decorative: a lane with one of these mismatches scores and
+    // reads measurably worse than an otherwise-identical lane without one.
+    const requiresControlledSubstanceHandling =
+      isControlledSubstanceText(lane.title) || isControlledSubstanceText(lane.label) || isControlledSubstanceText(lane.summary);
+    const siteCapabilityFlags: SiteCapabilityRiskFlag[] = deriveSiteCapabilityRiskFlags(stops, { requiresControlledSubstanceHandling });
+    const siteCapabilityRisk = Math.min(3, siteCapabilityFlags.length * 1.2);
+
     // Weighted composite (normalized 1–10)
-    const rawScore = modeRisk * 0.30 + complexityRisk * 0.80 + reliabilityRisk * 0.25 + lengthRisk * 0.35 + backupFactor;
+    const rawScore = modeRisk * 0.30 + complexityRisk * 0.80 + reliabilityRisk * 0.25 + lengthRisk * 0.35 + backupFactor + siteCapabilityRisk;
     const riskScore = Math.round(Math.min(10, Math.max(1, rawScore)) * 10) / 10;
 
     // Health score 0–100
@@ -88,7 +104,7 @@ export class RiskEngineService {
     const riskPenalty = (riskScore - 1) * 5;
     const reliabilityAdjust = (avgReliability - 93) * 0.25;
     const backupBonus = Math.min(3.0, backupCount * 1.5);
-    const healthRaw = 97 - riskPenalty - stopCost - criticals * 10 - warnings * 4 - certIssues * 3 + reliabilityAdjust + backupBonus;
+    const healthRaw = 97 - riskPenalty - stopCost - criticals * 10 - warnings * 4 - certIssues * 3 + reliabilityAdjust + backupBonus - siteCapabilityFlags.length * 4;
     // Hard cap at 96 — a score of 100 should be practically impossible.
     const healthScore = Math.round(Math.min(96, Math.max(0, healthRaw)));
 
@@ -104,6 +120,8 @@ export class RiskEngineService {
       backupFactor,
       avgReliability: Math.round(avgReliability * 10) / 10,
       backupCount,
+      siteCapabilityRisk: Math.round(siteCapabilityRisk * 10) / 10,
+      siteCapabilityFlags,
     };
   }
 

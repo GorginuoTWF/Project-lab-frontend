@@ -310,6 +310,21 @@ export interface ScatterPoint {
   yPct: number;
 }
 
+// A cold-chain stop whose site storage isn't cold_chain_2_8, or a
+// controlled-substance lane whose stop site isn't a
+// controlled_substance_vault — see site-attributes.util.ts's
+// deriveSiteCapabilityRiskFlags (Task 6). Declared here, not in that util
+// file, purely to avoid a models.ts <-> site-attributes.util.ts import
+// cycle (RouteRiskProfile below needs this type; site-attributes.util.ts
+// needs LaneStop from this file).
+export interface SiteCapabilityRiskFlag {
+  stopId: number;
+  stopName: string;
+  kind: 'cold_chain' | 'controlled_substance';
+  storageType: string;
+  reason: string;
+}
+
 export interface RouteRiskProfile {
   riskScore: number;        // 1–10 composite
   healthScore: number;      // 0–100
@@ -322,6 +337,14 @@ export interface RouteRiskProfile {
   backupFactor: number;     // backup availability (can be negative)
   avgReliability: number;   // weighted average reliability 0–100
   backupCount: number;
+  // Site-capability contribution (Task 6, feature/ui-fixes-and-route-
+  // estimate): a cold-chain stop whose site storage isn't cold_chain_2_8,
+  // or a controlled-substance lane whose stop site isn't a
+  // controlled_substance_vault — see site-attributes.util.ts. Genuinely
+  // affects riskScore/healthScore below, not decorative; siteCapabilityFlags
+  // is kept on the profile so the UI can explain WHY, not just show a number.
+  siteCapabilityRisk: number;
+  siteCapabilityFlags: SiteCapabilityRiskFlag[];
 }
 
 export interface ComparisonBar {

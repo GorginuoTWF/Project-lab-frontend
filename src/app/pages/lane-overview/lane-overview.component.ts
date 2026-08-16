@@ -4,8 +4,9 @@ import { Router } from '@angular/router';
 import { getPlanItemCertification, getPlanItemCompany, getPlanItemMode, getTransportModeIconType, getTransportModeLabel } from '../../core/lane-format.util';
 import { LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { RiskEngineService } from '../../core/risk-engine.service';
-import { LaneStop, LaneVariantId } from '../../core/models';
+import { LaneStop, LaneVariantId, SiteCapabilityRiskFlag } from '../../core/models';
 import { estimateRoute, formatEstimatedDistanceKm, formatEstimatedDurationHours, RouteEstimate } from '../../core/route-estimate.util';
+import { availableTransportModesForSegment, STORAGE_TYPE_LABEL, storageTypeForSite } from '../../core/site-attributes.util';
 import {
   COMPLIANCE_STATUS_ICON,
   COMPLIANCE_STATUS_LABEL,
@@ -119,6 +120,31 @@ export class LaneOverviewPageComponent {
   readonly routeEstimate = computed<RouteEstimate>(() => estimateRoute(this.store.activeLaneStops()));
   readonly routeEstimateDistanceLabel = computed(() => formatEstimatedDistanceKm(this.routeEstimate().totalDistanceKm));
   readonly routeEstimateDurationLabel = computed(() => formatEstimatedDurationHours(this.routeEstimate().estimatedTransitHours));
+
+  // ── Site storage / transport-mode capability (Task 6) ───────────────────
+  // Deterministic per-stop attributes (site-attributes.util.ts) — same
+  // stop id always yields the same storage type. siteCapabilityFlags come
+  // straight off this lane's own operational-risk profile (already
+  // computed by RiskEngineService, reused here rather than re-derived) so
+  // the reasons shown match exactly what actually moved the risk score.
+  readonly storageTypeLabel = (stop: LaneStop): string => STORAGE_TYPE_LABEL[storageTypeForSite(stop.id)];
+
+  readonly activeLaneSiteCapabilityFlags = computed<SiteCapabilityRiskFlag[]>(() => {
+    const laneId = this.store.activeLaneId();
+    return this.store.laneRiskProfiles().get(laneId)?.siteCapabilityFlags ?? [];
+  });
+
+  flagsForStop(stopId: number): SiteCapabilityRiskFlag[] {
+    return this.activeLaneSiteCapabilityFlags().filter((f) => f.stopId === stopId);
+  }
+
+  segmentAvailableModes(precedingStopIndex: number): readonly string[] {
+    const stops = this.store.activeLaneStops();
+    const from = stops[precedingStopIndex];
+    const to = stops[precedingStopIndex + 1];
+    if (!from || !to) return [];
+    return availableTransportModesForSegment(from.id, to.id);
+  }
 
   stopComplianceCells(stop: LaneStop): ComplianceCell[] {
     const sequence = stop.complianceStopSequence;
