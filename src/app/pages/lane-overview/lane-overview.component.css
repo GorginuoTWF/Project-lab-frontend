@@ -190,6 +190,12 @@
   margin-top: 4px;
   color: var(--text);
 }
+.overview-summary__stats--estimate {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--border);
+  cursor: help;
+}
 
 .route-progress {
   padding: 16px 20px;
