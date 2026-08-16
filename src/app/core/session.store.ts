@@ -33,6 +33,17 @@ export class SessionStore {
   readonly isAuthenticated = computed(() => this.token() !== null);
   readonly currentEmail = computed(() => this.user()?.email ?? '');
 
+  // Mirrors main.go's requireRole("auditor_qa", "admin") — used to gate the
+  // certificate creation/verification UI (compliance-report.component.ts)
+  // so a plain 'user' account sees an explanation instead of a raw 403 from
+  // the backend. This is a UX convenience only, not the actual security
+  // boundary — that boundary is enforced server-side regardless of what
+  // this returns.
+  readonly canManageCertifications = computed(() => {
+    const role = this.user()?.role;
+    return role === 'auditor_qa' || role === 'admin';
+  });
+
   async login(email: string, password: string): Promise<boolean> {
     this.status.set('loading');
     this.errorMessage.set('');

@@ -46,6 +46,12 @@ export interface ComplianceCell {
   has_document: boolean;
   document_sha256: string | null;
   document_size_bytes: number | null;
+  // Task 4 hardening: tells the detail panel WHY a held-with-a-document
+  // record can still read as 'unknown' — it hasn't been signed off by an
+  // auditor_qa/admin yet. See compliance/engine.go's document+verification
+  // gate.
+  verified: boolean;
+  verified_at: string | null;
 }
 
 // One lane_legs row on its own (feature/carrier-compliance) — separate
@@ -85,6 +91,12 @@ export interface ComplianceLegCell {
   has_document: boolean;
   document_sha256: string | null;
   document_size_bytes: number | null;
+  // Task 4 hardening: tells the detail panel WHY a held-with-a-document
+  // record can still read as 'unknown' — it hasn't been signed off by an
+  // auditor_qa/admin yet. See compliance/engine.go's document+verification
+  // gate.
+  verified: boolean;
+  verified_at: string | null;
 }
 
 export interface ComplianceSummary {
@@ -186,6 +198,8 @@ export interface BackendCompanyCertification {
   document_uploaded_by: number | null;
   document_uploaded_at: string | null;
   has_document: boolean;
+  verified_by: number | null;
+  verified_at: string | null;
 }
 
 export interface BackendLane {
@@ -400,6 +414,17 @@ export class ComplianceRiskService {
     formData.append('file', file);
     return firstValueFrom(
       this.http.post<BackendCompanyCertification>(`${environment.apiUrl}/api/company-certifications/${id}/document`, formData),
+    );
+  }
+
+  // Task 4 hardening — role-gated server-side (auditor_qa/admin only) and
+  // itself refuses to run unless a document is already attached. Stamps
+  // verified_by/verified_at from the caller's own session; there is no
+  // request body because there is nothing for the client to supply — see
+  // verifyCompanyCertification in company_certifications.go.
+  verifyCompanyCertification(id: number): Promise<BackendCompanyCertification> {
+    return firstValueFrom(
+      this.http.post<BackendCompanyCertification>(`${environment.apiUrl}/api/company-certifications/${id}/verify`, {}),
     );
   }
 }

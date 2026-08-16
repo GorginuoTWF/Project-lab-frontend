@@ -198,8 +198,16 @@
     <!-- ── Attach document (feature/product-catalog, Stage 5) ────────────
          Available for the two gap statuses a fresh document can resolve —
          placed before the status-specific branches below since it applies
-         in both of them. -->
-    <div class="attach-document" *ngIf="canAttachDocument(cell.status)">
+         in both of them. Task 4 hardening: creating/editing a
+         company_certifications record is now auditor_qa/admin-only on the
+         backend, so a plain user account sees an explanation here instead
+         of a form that would just 403 on submit. -->
+    <div class="attach-document" *ngIf="canAttachDocument(cell.status) && !session.canManageCertifications()">
+      <p class="empty-state-text">
+        Only auditor_qa/admin accounts can record or edit certification evidence.
+      </p>
+    </div>
+    <div class="attach-document" *ngIf="canAttachDocument(cell.status) && session.canManageCertifications()">
       <button type="button" class="button button--ghost" *ngIf="!attachFormOpen()" (click)="openAttachForm()">
         Attach document
       </button>
@@ -295,17 +303,51 @@
     </ng-container>
 
     <ng-template #unknownExplainer>
-      <div class="unknown-explainer">
+      <div class="unknown-explainer" *ngIf="cell.has_document && !cell.verified; else noRecordExplainerStop">
         <p>
-          There is no confirmation record at all for <strong>{{ cell.company_name }}</strong> and
-          <strong>{{ cell.certification_code }}</strong> — nobody has checked yet, and nothing has been
-          uploaded. This is different from a refusal: it isn't "not held", it's "not looked at".
+          A document has been uploaded for <strong>{{ cell.company_name }}</strong> and
+          <strong>{{ cell.certification_code }}</strong>, but no auditor_qa/admin has verified it yet —
+          an attached file alone is not enough to call this valid. See "Assessed against" fields once
+          verified for how this then reads.
         </p>
-        <p>
-          To close this gap: record a company_certifications entry for this company and certification
-          type — either confirming it's held (with a supporting document) or explicitly not held.
-        </p>
+        <p *ngIf="documentError()" class="report-error">{{ documentError() }}</p>
+        <button
+          type="button"
+          class="button button--ghost"
+          *ngIf="cell.has_document"
+          [disabled]="openingDocument()"
+          (click)="openDocument(cell)"
+        >
+          {{ openingDocument() ? 'Opening…' : 'Open document' }}
+        </button>
+        <ng-container *ngIf="session.canManageCertifications(); else verifyRestrictedStop">
+          <p *ngIf="verifyError()" class="report-error">{{ verifyError() }}</p>
+          <button
+            type="button"
+            class="button button--primary"
+            [disabled]="verifySubmitting()"
+            (click)="verifyCertification(cell.company_certification_id)"
+          >
+            {{ verifySubmitting() ? 'Verifying…' : 'Verify' }}
+          </button>
+        </ng-container>
+        <ng-template #verifyRestrictedStop>
+          <p class="empty-state-text">Only auditor_qa/admin accounts can verify this record.</p>
+        </ng-template>
       </div>
+      <ng-template #noRecordExplainerStop>
+        <div class="unknown-explainer">
+          <p>
+            There is no confirmation record at all for <strong>{{ cell.company_name }}</strong> and
+            <strong>{{ cell.certification_code }}</strong> — nobody has checked yet, and nothing has been
+            uploaded. This is different from a refusal: it isn't "not held", it's "not looked at".
+          </p>
+          <p>
+            To close this gap: record a company_certifications entry for this company and certification
+            type — either confirming it's held (with a supporting document) or explicitly not held.
+          </p>
+        </div>
+      </ng-template>
     </ng-template>
   </aside>
 </div>
@@ -328,8 +370,14 @@
     <!-- ── Attach document (feature/product-catalog, Stage 5) ────────────
          Only offered once a carrier is actually assigned — with none, the
          gap here is "no carrier", not something a document upload can
-         resolve on its own (see legUnknownExplainer below). -->
-    <div class="attach-document" *ngIf="canAttachDocument(cell.status) && cell.carrier_company_id !== null">
+         resolve on its own (see legUnknownExplainer below). Task 4
+         hardening: role-gated the same way as the stop panel above. -->
+    <div class="attach-document" *ngIf="canAttachDocument(cell.status) && cell.carrier_company_id !== null && !session.canManageCertifications()">
+      <p class="empty-state-text">
+        Only auditor_qa/admin accounts can record or edit certification evidence.
+      </p>
+    </div>
+    <div class="attach-document" *ngIf="canAttachDocument(cell.status) && cell.carrier_company_id !== null && session.canManageCertifications()">
       <button type="button" class="button button--ghost" *ngIf="!attachFormOpen()" (click)="openAttachForm()">
         Attach document
       </button>
@@ -421,21 +469,54 @@
     </ng-container>
 
     <ng-template #legUnknownExplainer>
-      <div class="unknown-explainer">
-        <p *ngIf="cell.carrier_company_id === null">
-          No carrier has been assigned to this leg yet — there's nothing to check against a certification
-          record because there's no company on file for this leg at all.
-        </p>
-        <p *ngIf="cell.carrier_company_id !== null">
-          There is no confirmation record at all for <strong>{{ cell.carrier_company_name }}</strong> and
-          <strong>{{ cell.certification_code }}</strong> — nobody has checked yet, and nothing has been
-          uploaded. This is different from a refusal: it isn't "not held", it's "not looked at".
-        </p>
+      <div class="unknown-explainer" *ngIf="cell.carrier_company_id !== null && cell.has_document && !cell.verified; else legNoRecordExplainer">
         <p>
-          To close this gap: assign a carrier to this leg (if none is set), then record a
-          company_certifications entry for that carrier and certification type.
+          A document has been uploaded for <strong>{{ cell.carrier_company_name }}</strong> and
+          <strong>{{ cell.certification_code }}</strong>, but no auditor_qa/admin has verified it yet —
+          an attached file alone is not enough to call this valid.
         </p>
+        <p *ngIf="documentError()" class="report-error">{{ documentError() }}</p>
+        <button
+          type="button"
+          class="button button--ghost"
+          *ngIf="cell.has_document"
+          [disabled]="openingDocument()"
+          (click)="openLegDocument(cell)"
+        >
+          {{ openingDocument() ? 'Opening…' : 'Open document' }}
+        </button>
+        <ng-container *ngIf="session.canManageCertifications(); else verifyRestrictedLeg">
+          <p *ngIf="verifyError()" class="report-error">{{ verifyError() }}</p>
+          <button
+            type="button"
+            class="button button--primary"
+            [disabled]="verifySubmitting()"
+            (click)="verifyCertification(cell.company_certification_id)"
+          >
+            {{ verifySubmitting() ? 'Verifying…' : 'Verify' }}
+          </button>
+        </ng-container>
+        <ng-template #verifyRestrictedLeg>
+          <p class="empty-state-text">Only auditor_qa/admin accounts can verify this record.</p>
+        </ng-template>
       </div>
+      <ng-template #legNoRecordExplainer>
+        <div class="unknown-explainer">
+          <p *ngIf="cell.carrier_company_id === null">
+            No carrier has been assigned to this leg yet — there's nothing to check against a certification
+            record because there's no company on file for this leg at all.
+          </p>
+          <p *ngIf="cell.carrier_company_id !== null">
+            There is no confirmation record at all for <strong>{{ cell.carrier_company_name }}</strong> and
+            <strong>{{ cell.certification_code }}</strong> — nobody has checked yet, and nothing has been
+            uploaded. This is different from a refusal: it isn't "not held", it's "not looked at".
+          </p>
+          <p>
+            To close this gap: assign a carrier to this leg (if none is set), then record a
+            company_certifications entry for that carrier and certification type.
+          </p>
+        </div>
+      </ng-template>
     </ng-template>
   </aside>
 </div>
