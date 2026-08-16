@@ -5,17 +5,50 @@
       <div class="brand-image brand-image--compact" role="img" aria-label="4VISO"></div>
     </div>
 
-    <label class="topbar-search">
+    <div class="topbar-search" role="combobox" aria-haspopup="listbox" [attr.aria-expanded]="searchOpen()" aria-owns="search-listbox">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M10.5 4.5a6 6 0 1 0 0 12 6 6 0 0 0 0-12Zm0 0 8 8" />
       </svg>
       <input
         type="search"
-        [ngModel]="workspace.searchQuery()"
-        (ngModelChange)="setSearchQuery($event)"
-        placeholder="Search stops, lanes, risk events..."
+        role="searchbox"
+        aria-autocomplete="list"
+        aria-controls="search-listbox"
+        [attr.aria-activedescendant]="activeDescendantId()"
+        [ngModel]="rawQuery()"
+        (ngModelChange)="onSearchInput($event)"
+        (focus)="onSearchFocus()"
+        (blur)="onSearchBlur()"
+        (keydown)="onSearchKeydown($event)"
+        placeholder="Search stops, lanes..."
       />
-    </label>
+
+      <div
+        class="search-dropdown"
+        id="search-listbox"
+        role="listbox"
+        aria-label="Search results"
+        *ngIf="searchOpen() && (flatResults().length || showEmptyState())"
+      >
+        <ng-container *ngFor="let group of searchGroups()">
+          <div class="search-dropdown__group-label" role="presentation">{{ group.label }}</div>
+          <button
+            type="button"
+            *ngFor="let result of group.results"
+            class="search-dropdown__option"
+            role="option"
+            [id]="optionId(result)"
+            [attr.aria-selected]="isActiveResult(result)"
+            [class.search-dropdown__option--active]="isActiveResult(result)"
+            (mousedown)="activateResult(result)"
+          >
+            <span class="search-dropdown__option-title">{{ result.title }}</span>
+            <span class="search-dropdown__option-subtitle">{{ result.subtitle }}</span>
+          </button>
+        </ng-container>
+        <p *ngIf="showEmptyState()" class="search-dropdown__empty">No results for "{{ rawQuery() }}".</p>
+      </div>
+    </div>
 
     <div class="workspace-topbar__actions">
       <button type="button" class="icon-button" aria-label="Notifications">
