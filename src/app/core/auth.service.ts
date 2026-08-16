@@ -7,6 +7,11 @@ export interface PortalUser {
   id: number;
   name: string;
   email: string;
+  // 'user' | 'auditor_qa' | 'admin' — see main.go's requireRole. Absent on
+  // tokens/responses issued before this field existed, hence optional
+  // rather than defaulted here; SessionStore.canManageCertifications
+  // treats a missing role the same as 'user' (least privilege).
+  role?: string;
 }
 
 interface LoginResponse {

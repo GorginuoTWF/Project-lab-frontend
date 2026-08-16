@@ -15,6 +15,7 @@ import {
   ComplianceRiskService,
   ComplianceStatus,
 } from '../../core/compliance-risk.service';
+import { SessionStore } from '../../core/session.store';
 
 interface BackendLane {
   id: number;
@@ -89,6 +90,7 @@ export class ComplianceReportPageComponent {
   private readonly router = inject(Router);
   private readonly http = inject(HttpClient);
   private readonly complianceRisk = inject(ComplianceRiskService);
+  protected readonly session = inject(SessionStore);
 
   readonly statusLabel = STATUS_LABEL;
   readonly statusIcon = STATUS_ICON;
@@ -132,6 +134,14 @@ export class ComplianceReportPageComponent {
   readonly attachExpiresAt = signal('');
   private attachFile: File | null = null;
   readonly attachFileName = signal('');
+
+  // ── Verify a claimed record (Task 4 hardening) ──────────────────────────
+  // Offered when a cell reads 'unknown' specifically because it has a
+  // document but no auditor sign-off yet (session.canManageCertifications()
+  // gates the button; the backend enforces the same role check regardless,
+  // this is a UX convenience only — see SessionStore.canManageCertifications).
+  readonly verifySubmitting = signal(false);
+  readonly verifyError = signal('');
 
   readonly columns = computed<MatrixColumn[]>(() => {
     const seen = new Map<number, MatrixColumn>();
@@ -414,6 +424,30 @@ export class ComplianceReportPageComponent {
       this.attachError.set('Could not attach the document — check it is a PDF under 10 MB and try again.');
     } finally {
       this.attachSubmitting.set(false);
+    }
+  }
+
+  // companyCertificationId is null for a cell with no record at all (the
+  // "nobody has checked yet" case) — the Verify button is only ever shown
+  // once a document has been attached, but the null check stays here as a
+  // guard against calling the endpoint with nothing to verify.
+  async verifyCertification(companyCertificationId: number | null): Promise<void> {
+    if (companyCertificationId === null) {
+      return;
+    }
+    this.verifySubmitting.set(true);
+    this.verifyError.set('');
+    try {
+      await this.complianceRisk.verifyCompanyCertification(companyCertificationId);
+      this.closeDetail();
+      const laneId = this.laneId();
+      if (laneId !== null) {
+        await this.loadReport(laneId);
+      }
+    } catch {
+      this.verifyError.set('Could not verify this record — it may already be verified, or the backend is unreachable.');
+    } finally {
+      this.verifySubmitting.set(false);
     }
   }
 }
