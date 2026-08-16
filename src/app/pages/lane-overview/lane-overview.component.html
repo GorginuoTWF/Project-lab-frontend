@@ -87,6 +87,29 @@
     </div>
     <div><span>Score</span><strong>{{ store.activeLane().score }}</strong></div>
   </div>
+
+  <!-- ── Whole-route estimate (Task 5) ─────────────────────────────────────
+       Explicitly labeled as an estimate everywhere it appears — never
+       "distance" or "transit time" bare — with a tooltip on the section
+       itself explaining the method, and no fabricated numbers when a
+       stop's coordinates can't be resolved (see docs/ROUTE_ESTIMATE.md). -->
+  <div
+    class="overview-summary__stats overview-summary__stats--estimate"
+    title="Estimate only: straight-line (haversine) distance between resolved stop coordinates, divided by a fixed speed per transport mode, plus a fixed handling time per stop. Not routing — does not account for roads, borders, or customs. See docs/ROUTE_ESTIMATE.md."
+  >
+    <div *ngIf="routeEstimate().isComplete; else routeEstimateIncomplete">
+      <span>Est. Distance</span><strong>{{ routeEstimateDistanceLabel() }}</strong>
+    </div>
+    <ng-template #routeEstimateIncomplete>
+      <div>
+        <span>Est. Distance</span>
+        <strong>Estimate incomplete: {{ routeEstimate().stopsWithoutCoordinates }} stop{{ routeEstimate().stopsWithoutCoordinates === 1 ? '' : 's' }} without coordinates</strong>
+      </div>
+    </ng-template>
+    <div *ngIf="routeEstimate().isComplete"><span>Est. Transit Time</span><strong>{{ routeEstimateDurationLabel() }}</strong></div>
+    <div><span>Stops</span><strong>{{ routeEstimate().totalStops }}</strong></div>
+    <div><span>Mode Transfers</span><strong>{{ routeEstimate().transferCount }}</strong></div>
+  </div>
 </section>
 
 <section class="route-progress">

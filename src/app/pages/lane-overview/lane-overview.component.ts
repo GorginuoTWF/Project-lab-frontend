@@ -5,6 +5,7 @@ import { getPlanItemCertification, getPlanItemCompany, getPlanItemMode, getTrans
 import { LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { RiskEngineService } from '../../core/risk-engine.service';
 import { LaneStop, LaneVariantId } from '../../core/models';
+import { estimateRoute, formatEstimatedDistanceKm, formatEstimatedDurationHours, RouteEstimate } from '../../core/route-estimate.util';
 import {
   COMPLIANCE_STATUS_ICON,
   COMPLIANCE_STATUS_LABEL,
@@ -111,6 +112,13 @@ export class LaneOverviewPageComponent {
     }
     return { assessedCount, totalStops: stops.length, closedCount, gapCount };
   });
+
+  // ── Whole-route estimate (Task 5) — see docs/ROUTE_ESTIMATE.md for the
+  // method and its explicit non-routing limitations. Pure computation off
+  // the active lane's committed stops; not routing, not live tracking.
+  readonly routeEstimate = computed<RouteEstimate>(() => estimateRoute(this.store.activeLaneStops()));
+  readonly routeEstimateDistanceLabel = computed(() => formatEstimatedDistanceKm(this.routeEstimate().totalDistanceKm));
+  readonly routeEstimateDurationLabel = computed(() => formatEstimatedDurationHours(this.routeEstimate().estimatedTransitHours));
 
   stopComplianceCells(stop: LaneStop): ComplianceCell[] {
     const sequence = stop.complianceStopSequence;

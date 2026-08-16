@@ -7,6 +7,7 @@ import { computeComplianceStopSequences, createLaneDraft, formatDateLabel, parse
 import { projectCoordinate } from '../../core/map-geometry.service';
 import { CreateLaneInput, LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { BuilderCheckpoint, BuilderMode, BuilderSegment, LaneMapPoint, LogisticsLocation, MapHub } from '../../core/models';
+import { estimateRouteFromLocations, formatEstimatedDistanceKm, formatEstimatedDurationHours, RouteEstimate } from '../../core/route-estimate.util';
 import {
   BackendCertificationType,
   BackendCompany,
@@ -233,6 +234,24 @@ export class LaneBuilderPageComponent {
     if (dest) points.push(this.toMapPoint(id++, dest, 'destination', false));
     return points;
   });
+
+  // ── Whole-route estimate (Task 5) — see docs/ROUTE_ESTIMATE.md for the
+  // method and its explicit non-routing limitations. Draft-state version:
+  // origin/checkpoints/destination locations plus one real transport mode
+  // per segment (BuilderSegment.transportMode, already tracked in lockstep
+  // with checkpoint count — see addBuilderCheckpoint).
+  readonly builderRouteEstimate = computed<RouteEstimate>(() => {
+    const locations = [this.builderOriginLoc(), ...this.builderCheckpoints().map((cp) => cp.location), this.builderDestLoc()];
+    const segmentModes = this.builderSegments().map((seg) => seg.transportMode);
+    return estimateRouteFromLocations(locations, segmentModes);
+  });
+  readonly builderRouteEstimateDistanceLabel = computed(() => formatEstimatedDistanceKm(this.builderRouteEstimate().totalDistanceKm));
+  readonly builderRouteEstimateDurationLabel = computed(() => formatEstimatedDurationHours(this.builderRouteEstimate().estimatedTransitHours));
+  // Both endpoints picked from the autocomplete (not just typed) is the
+  // bar for showing any number at all — before that, "2 stops without
+  // coordinates" would be a true but useless thing to tell someone who
+  // hasn't started filling in the form yet.
+  readonly builderRouteEstimateReady = computed(() => this.builderOriginLoc() !== null && this.builderDestLoc() !== null);
 
   readonly allSelectableGroups = this.store.allSelectableGroups;
 

@@ -373,6 +373,35 @@
     />
   </article>
 
+  <!-- ── Whole-route estimate (Task 5) ─────────────────────────────────────
+       Explicitly labeled as an estimate, with a tooltip on the section
+       itself explaining the method — never bare "distance"/"time". No
+       fabricated numbers when a stop lacks a resolvable coordinate; see
+       docs/ROUTE_ESTIMATE.md for the full method and its limitations. -->
+  <article
+    class="panel-card builder-route-estimate-card"
+    title="Estimate only: straight-line (haversine) distance between resolved stop coordinates, divided by a fixed speed per transport mode, plus a fixed handling time per stop. Not routing — does not account for roads, borders, or customs. See docs/ROUTE_ESTIMATE.md."
+  >
+    <div class="panel-card__header">
+      <p class="panel-card__eyebrow">Route Estimate</p>
+    </div>
+    <p *ngIf="!builderRouteEstimateReady()" class="route-builder__hint">Set origin and destination to see a route estimate.</p>
+    <div class="route-estimate-stats" *ngIf="builderRouteEstimateReady()">
+      <div *ngIf="builderRouteEstimate().isComplete; else builderRouteEstimateIncomplete">
+        <span>Est. Distance</span><strong>{{ builderRouteEstimateDistanceLabel() }}</strong>
+      </div>
+      <ng-template #builderRouteEstimateIncomplete>
+        <div>
+          <span>Est. Distance</span>
+          <strong>Estimate incomplete: {{ builderRouteEstimate().stopsWithoutCoordinates }} stop{{ builderRouteEstimate().stopsWithoutCoordinates === 1 ? '' : 's' }} without coordinates</strong>
+        </div>
+      </ng-template>
+      <div *ngIf="builderRouteEstimate().isComplete"><span>Est. Transit Time</span><strong>{{ builderRouteEstimateDurationLabel() }}</strong></div>
+      <div><span>Stops</span><strong>{{ builderRouteEstimate().totalStops }}</strong></div>
+      <div><span>Mode Transfers</span><strong>{{ builderRouteEstimate().transferCount }}</strong></div>
+    </div>
+  </article>
+
   <!--
     Moved here from inside "02 Lane Identity" (Task 3, feature/ui-fixes-
     and-route-estimate) — template/CSS relocation only, nothing in
