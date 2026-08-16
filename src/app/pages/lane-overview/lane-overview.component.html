@@ -184,6 +184,16 @@
               <strong class="transport-flow-leg__risk" [class.transport-flow-leg__risk--warn]="getStopAtIndex(i - 1)?.riskTone === 'warning'" [class.transport-flow-leg__risk--danger]="getStopAtIndex(i - 1)?.riskTone === 'negative'">{{ getLegRiskLabel(i - 1) }}</strong>
             </div>
           </div>
+          <!-- Task 6: available modes = intersection of both endpoint sites'
+               deterministic transport-mode capability (site-attributes.util.ts). -->
+          <p
+            class="transport-flow-leg__available-modes"
+            title="Deterministic demo capability per site (site-attributes.util.ts), not real carrier data. Available modes = what both endpoints support in common."
+          >
+            <span>Compatible modes:</span>
+            <ng-container *ngIf="segmentAvailableModes(i - 1).length; else noCompatibleModes">{{ segmentAvailableModes(i - 1).join(', ') }}</ng-container>
+            <ng-template #noCompatibleModes>none in common</ng-template>
+          </p>
         </div>
         <div class="transport-flow-leg__score-col">
           <div class="risk-score-badge" [class.risk-score-badge--warn]="getStopAtIndex(i - 1)?.riskTone === 'warning'" [class.risk-score-badge--danger]="getStopAtIndex(i - 1)?.riskTone === 'negative'">
@@ -209,6 +219,9 @@
         <div><span>Mode</span><strong>{{ stop.type }}</strong></div>
         <div><span>Temp</span><strong>{{ stop.temperature }}</strong></div>
         <div><span>Lead Time</span><strong>{{ stop.leadTime }}</strong></div>
+        <div title="Deterministic demo attribute (site-attributes.util.ts) — same stop id always yields the same storage type; not fetched from any real site record.">
+          <span>Storage</span><strong>{{ storageTypeLabel(stop) }}</strong>
+        </div>
         <div class="timeline-card__cert-cell">
           <span>Certifications</span>
           <ng-container [ngSwitch]="stopComplianceState(stop).kind">
@@ -239,6 +252,10 @@
       </div>
       <div class="timeline-card__company"><span>Company</span><strong>{{ stop.facility }}</strong></div>
       <div *ngIf="stop.alertNote" class="alert-banner">{{ stop.alertNote }}</div>
+      <!-- Task 6: real risk-engine output (RiskEngineService.computeRiskProfile's
+           siteCapabilityFlags), not a decorative badge — each flag here
+           genuinely raised this lane's operational riskScore. -->
+      <div *ngFor="let flag of flagsForStop(stop.id)" class="alert-banner">{{ flag.reason }}</div>
     </article>
   </ng-container>
 </section>

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { RiskEngineService } from './risk-engine.service';
 import { LaneStop, LaneVariant } from './models';
+import { storageTypeForSite } from './site-attributes.util';
 
 function makeStop(overrides: Partial<LaneStop> = {}): LaneStop {
   return {
@@ -49,6 +50,54 @@ describe('RiskEngineService', () => {
     const withoutBackup = service.computeRiskProfile(makeLane(stops), 0);
     const withBackups = service.computeRiskProfile(makeLane(stops), 2);
     expect(withBackups.riskScore).toBeLessThan(withoutBackup.riskScore);
+  });
+
+  // Task 6 (feature/ui-fixes-and-route-estimate): storage type/transport-
+  // mode attributes must actually influence risk, not just be displayed.
+  // These prove the two required linkages have a REAL, measurable effect
+  // on the composite score/health — not just that the flag-deriving
+  // function returns something in isolation (already covered in
+  // site-attributes.util.spec.ts).
+  describe('site capability risk (Task 6)', () => {
+    it('scores a cold-chain stop at a non-cold_chain_2_8 site worse than an identical stop with no cold-chain requirement', () => {
+      let mismatchId = 1;
+      while (storageTypeForSite(mismatchId) === 'cold_chain_2_8') mismatchId++;
+
+      const coldChainStop = makeStop({ id: mismatchId, temperature: '2C - 8C (Cold Chain)' });
+      const ambientStop = makeStop({ id: mismatchId, temperature: '15C - 25C (Ambient)' });
+
+      const coldChainProfile = service.computeRiskProfile(makeLane([coldChainStop]), 0);
+      const ambientProfile = service.computeRiskProfile(makeLane([ambientStop]), 0);
+
+      expect(coldChainProfile.siteCapabilityFlags.length).toBeGreaterThan(0);
+      expect(ambientProfile.siteCapabilityFlags.length).toBe(0);
+      expect(coldChainProfile.riskScore).toBeGreaterThan(ambientProfile.riskScore);
+      expect(coldChainProfile.healthScore).toBeLessThan(ambientProfile.healthScore);
+    });
+
+    it('scores a controlled-substance lane at a non-vault site worse than the identical lane without that product', () => {
+      let mismatchId = 1;
+      while (storageTypeForSite(mismatchId) === 'controlled_substance_vault') mismatchId++;
+
+      const stop = makeStop({ id: mismatchId, temperature: 'Ambient' });
+      const controlledLane: LaneVariant = { ...makeLane([stop]), title: 'Controlled Substance (Opioid Analgesic) Run' };
+      const plainLane: LaneVariant = { ...makeLane([stop]), title: 'Ordinary Shipment' };
+
+      const controlledProfile = service.computeRiskProfile(controlledLane, 0);
+      const plainProfile = service.computeRiskProfile(plainLane, 0);
+
+      expect(controlledProfile.siteCapabilityFlags.some((f) => f.kind === 'controlled_substance')).toBe(true);
+      expect(plainProfile.siteCapabilityFlags.length).toBe(0);
+      expect(controlledProfile.riskScore).toBeGreaterThan(plainProfile.riskScore);
+      expect(controlledProfile.healthScore).toBeLessThan(plainProfile.healthScore);
+    });
+
+    it('never flags anything, and never touches the score, for a lane with no cold-chain or controlled-substance signal at all', () => {
+      const stop = makeStop({ id: 5, temperature: '15C - 25C (Ambient)' });
+      const profile = service.computeRiskProfile(makeLane([stop]), 0);
+      expect(profile.siteCapabilityFlags).toEqual([]);
+      expect(profile.siteCapabilityRisk).toBe(0);
+    });
   });
 
   it('derives leg risk score/reliability consistently with a stop\'s risk tone', () => {
