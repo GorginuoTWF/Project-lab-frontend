@@ -31,9 +31,28 @@
 
 .brand-image--compact {
   width: 108px;
-  height: auto;
-  /* Same recoloring as the auth page — see that file for why. */
-  filter: brightness(1.3) hue-rotate(-100deg) saturate(1.6);
+  /* The source PNG is square (660x660) — the old <img> used height:auto
+     to derive this from its own aspect ratio, but a <div> has no
+     intrinsic size to derive from, so it has to be stated explicitly. */
+  height: 108px;
+  /* This was the actual bug behind the "still gold" report: this element
+     was a plain <img> with a guessed filter: hue-rotate(-100deg) — the
+     exact thing auth.component.css moved away from, in a commit whose
+     comment ("Same recoloring as the auth page") went stale the moment
+     that happened, since this file was never updated to match. The
+     source PNG's own baked-in RGB (measured: a muted green, ~#5e987f)
+     rotated by -100deg lands in the 50-55deg hue range — gold/amber —
+     which is exactly the wrong color being reported here, not a filter
+     that merely "isn't teal enough". Root cause was this rule, not a
+     browser cache or a second unrelated asset.
+     Fixed the same way auth.component.css already was: mask instead of
+     filter. The source PNG's RGB no longer matters (also since fixed to
+     be exactly #0f766e at the pixel level, for contexts like the
+     favicon that can't use CSS masks at all) — only its alpha channel is
+     used here, composited over the current --primary-strong token. */
+  background-color: var(--primary-strong);
+  -webkit-mask: url('/4viso-logo.png') no-repeat center / contain;
+  mask: url('/4viso-logo.png') no-repeat center / contain;
 }
 
 .topbar-search {
