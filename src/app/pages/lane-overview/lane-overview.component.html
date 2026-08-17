@@ -3,6 +3,19 @@
   <button type="button" class="button button--ghost button--sm" (click)="goToLaneBuilder()">+ Create Lane</button>
 </div>
 
+<!-- ── Expiring-soon widget (Этап 4) ────────────────────────────────────
+     Portfolio-wide (every company touched by any of your lanes, not just
+     the one open here) — see ExpiringCertification's doc comment. -->
+<div class="expiring-widget" *ngIf="!expiringLoading() && !expiringError() && expiringCertifications().length > 0">
+  <span class="expiring-widget__icon" aria-hidden="true">⏱</span>
+  <span class="expiring-widget__text">
+    {{ expiringCertifications().length }} certification{{ expiringCertifications().length === 1 ? '' : 's' }}
+    expiring within {{ expiringSoonDays }} days across your lanes.
+  </span>
+  <button type="button" class="button button--ghost button--sm" (click)="goToComplianceReport()">View compliance reports →</button>
+</div>
+<p *ngIf="expiringError()" class="report-error">{{ expiringError() }}</p>
+
 <ng-container *ngIf="store.activeGroup() as group">
   <div *ngIf="group.issueText" class="group-alert-banner" [class.group-alert-banner--warning]="group.groupStatus === 'warning'" [class.group-alert-banner--danger]="group.groupStatus === 'disrupted'">
     <div class="group-alert-banner__text"><strong>Primary Route Alert</strong><p>{{ group.issueText }}</p></div>

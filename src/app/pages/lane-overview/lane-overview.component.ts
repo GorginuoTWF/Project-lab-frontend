@@ -13,6 +13,7 @@ import {
   ComplianceAssessment,
   ComplianceCell,
   ComplianceRiskService,
+  ExpiringCertification,
 } from '../../core/compliance-risk.service';
 import { SupplyChainMapComponent } from '../../shared/supply-chain-map/supply-chain-map.component';
 import { TransportIconComponent } from '../../shared/transport-icon/transport-icon.component';
@@ -65,7 +66,23 @@ export class LaneOverviewPageComponent {
   readonly complianceLoading = signal(false);
   readonly complianceError = signal('');
 
+  // ── Expiring-soon widget (Этап 4) — GET /api/expiring is portfolio-
+  // wide (every company touched by ANY of the caller's lanes), not scoped
+  // to the currently active lane, so it's loaded once here rather than
+  // inside the per-active-lane effect below.
+  readonly expiringSoonDays = 30;
+  readonly expiringCertifications = signal<ExpiringCertification[]>([]);
+  readonly expiringLoading = signal(false);
+  readonly expiringError = signal('');
+
   constructor() {
+    this.expiringLoading.set(true);
+    this.complianceRisk
+      .listExpiringCertifications(this.expiringSoonDays)
+      .then((result) => this.expiringCertifications.set(result))
+      .catch(() => this.expiringError.set('Could not load expiring certifications.'))
+      .finally(() => this.expiringLoading.set(false));
+
     // Re-fetch whenever the active lane changes to one with a different
     // (or absent) complianceLaneId — not on every store mutation, so
     // switching between two lanes that both already have an assessment
@@ -182,6 +199,9 @@ export class LaneOverviewPageComponent {
   }
   goToLaneBuilder(): void {
     void this.router.navigate(['lane-builder']);
+  }
+  goToComplianceReport(): void {
+    void this.router.navigate(['compliance-report']);
   }
 
   selectRouteInGroup(routeId: LaneVariantId): void {

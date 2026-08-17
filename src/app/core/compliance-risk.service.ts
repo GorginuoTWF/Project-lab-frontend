@@ -157,6 +157,22 @@ export interface DocumentIntegrityResult {
   checked_at: string;
 }
 
+// GET /api/expiring?days=N (Этап 4) — one entry per held+verified
+// certification, currently valid, expiring within the window. Portfolio-
+// wide (every company touched by any of the caller's own lanes), not
+// scoped to one lane — see expiring.go.
+export interface ExpiringCertification {
+  company_id: number;
+  company_name: string;
+  certification_type_id: number;
+  certification_code: string;
+  certification_name: string;
+  issuing_body: string;
+  expires_at: string;
+  reference_number: string;
+  reason: string;
+}
+
 // Shared across every place a compliance status gets rendered (the report
 // matrix, the lane builder's readout, the lane-stop indicators) so the
 // wording and iconography can't drift between them.
@@ -294,6 +310,12 @@ export class ComplianceRiskService {
 
   getAssessment(id: number): Promise<LaneAssessmentDetail> {
     return firstValueFrom(this.http.get<LaneAssessmentDetail>(`${environment.apiUrl}/api/assessments/${id}`));
+  }
+
+  // Portfolio-wide, not lane-scoped — see ExpiringCertification's doc comment.
+  listExpiringCertifications(days?: number): Promise<ExpiringCertification[]> {
+    const query = days !== undefined ? `?days=${days}` : '';
+    return firstValueFrom(this.http.get<ExpiringCertification[]>(`${environment.apiUrl}/api/expiring${query}`));
   }
 
   listCompanies(): Promise<BackendCompany[]> {

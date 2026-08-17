@@ -21,6 +21,25 @@
   color: var(--primary-strong);
 }
 
+/* ── Expiring-soon widget (Этап 4) ────────────────────────────────────── */
+.expiring-widget {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--warn, var(--border));
+  background: var(--warn-bg, var(--surface));
+}
+.expiring-widget__icon {
+  font-size: 1.1rem;
+}
+.expiring-widget__text {
+  flex: 1;
+  font-size: 0.86rem;
+  color: var(--text);
+}
+
 .group-alert-banner {
   display: flex;
   justify-content: space-between;
