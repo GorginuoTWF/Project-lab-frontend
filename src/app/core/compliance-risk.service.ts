@@ -318,6 +318,22 @@ export class ComplianceRiskService {
     return firstValueFrom(this.http.get<ExpiringCertification[]>(`${environment.apiUrl}/api/expiring${query}`));
   }
 
+  // ── CSV export (Этап 5) ─────────────────────────────────────────────────
+  // Fetched as a blob (same reason as getCertificationDocumentUrl — the
+  // download needs the auth header a plain <a href> can't carry); the
+  // caller triggers the actual save via an anchor click.
+  downloadRiskAssessmentCSV(laneId: number): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${environment.apiUrl}/api/lanes/${laneId}/risk-assessment/export?format=csv`, { responseType: 'blob' }),
+    );
+  }
+
+  downloadAssessmentCSV(id: number): Promise<Blob> {
+    return firstValueFrom(
+      this.http.get(`${environment.apiUrl}/api/assessments/${id}/export?format=csv`, { responseType: 'blob' }),
+    );
+  }
+
   listCompanies(): Promise<BackendCompany[]> {
     return firstValueFrom(this.http.get<BackendCompany[]>(`${environment.apiUrl}/api/companies`));
   }

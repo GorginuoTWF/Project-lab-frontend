@@ -125,6 +125,10 @@ export class ComplianceReportPageComponent {
   readonly savingSnapshot = signal(false);
   readonly saveSnapshotError = signal('');
 
+  // ── CSV export (Этап 5) ──────────────────────────────────────────────
+  readonly exportingCSV = signal(false);
+  readonly exportError = signal('');
+
   readonly displayedAssessment = computed<ComplianceAssessment | null>(
     () => this.viewingSnapshot()?.payload ?? this.assessment(),
   );
@@ -311,6 +315,38 @@ export class ComplianceReportPageComponent {
 
   backToLiveView(): void {
     this.viewingSnapshot.set(null);
+  }
+
+  // Exports whichever view is currently showing — the live report, or the
+  // open snapshot's own frozen payload — so the downloaded file always
+  // matches what's on screen.
+  async exportCSV(): Promise<void> {
+    const snapshot = this.viewingSnapshot();
+    const laneId = this.laneId();
+    if (snapshot === null && laneId === null) return;
+
+    this.exportingCSV.set(true);
+    this.exportError.set('');
+    try {
+      const blob = snapshot !== null
+        ? await this.complianceRisk.downloadAssessmentCSV(snapshot.id)
+        : await this.complianceRisk.downloadRiskAssessmentCSV(laneId!);
+      const filename = snapshot !== null ? `assessment-${snapshot.id}.csv` : `lane-${laneId}-risk-assessment.csv`;
+      this.triggerDownload(blob, filename);
+    } catch {
+      this.exportError.set('Could not export CSV — is the backend running?');
+    } finally {
+      this.exportingCSV.set(false);
+    }
+  }
+
+  private triggerDownload(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   openLane(id: number): void {

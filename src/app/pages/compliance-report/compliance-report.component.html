@@ -54,7 +54,11 @@
     <button type="button" class="button button--ghost button--sm" (click)="toggleHistoryPanel()">
       {{ historyPanelOpen() ? 'Hide history' : 'History (' + laneAssessments().length + ')' }}
     </button>
+    <button type="button" class="button button--ghost button--sm" [disabled]="exportingCSV()" (click)="exportCSV()">
+      {{ exportingCSV() ? 'Exporting…' : 'Export CSV' }}
+    </button>
     <p *ngIf="saveSnapshotError()" class="report-error">{{ saveSnapshotError() }}</p>
+    <p *ngIf="exportError()" class="report-error">{{ exportError() }}</p>
   </div>
 
   <div class="snapshot-history-panel" *ngIf="historyPanelOpen() && !viewingSnapshot()">
@@ -78,8 +82,12 @@
 
   <div class="snapshot-readonly-banner" *ngIf="viewingSnapshot() as snap">
     <span>📷 Snapshot from {{ snap.created_at }} — read-only. Nothing here changes if the underlying records are edited.</span>
+    <button type="button" class="button button--ghost button--sm" [disabled]="exportingCSV()" (click)="exportCSV()">
+      {{ exportingCSV() ? 'Exporting…' : 'Export CSV' }}
+    </button>
     <button type="button" class="button button--ghost button--sm" (click)="backToLiveView()">← Back to live view</button>
   </div>
+  <p *ngIf="viewingSnapshot() && exportError()" class="report-error">{{ exportError() }}</p>
 
   <p *ngIf="reportLoading()" class="empty-state-text">Loading compliance report…</p>
   <p *ngIf="reportError()" class="report-error">{{ reportError() }}</p>
