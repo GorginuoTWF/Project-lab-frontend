@@ -14,6 +14,7 @@ import {
   ComplianceLegCell,
   ComplianceRiskService,
   ComplianceStatus,
+  DocumentIntegrityResult,
   LaneAssessmentDetail,
   LaneAssessmentSummary,
 } from '../../core/compliance-risk.service';
@@ -135,6 +136,10 @@ export class ComplianceReportPageComponent {
   readonly selectedLegCell = signal<ComplianceLegCell | null>(null);
   readonly openingDocument = signal(false);
   readonly documentError = signal('');
+  // Document integrity (Этап 3) — see checkIntegrity/resetIntegrityCheck.
+  readonly integrityChecking = signal(false);
+  readonly integrityResult = signal<DocumentIntegrityResult | null>(null);
+  readonly integrityError = signal('');
   // Tracks the most recently created blob: URL so it can be revoked before
   // the next one is created (or when the panel closes) — otherwise each
   // "Open document" click leaks another blob for the tab's lifetime.
@@ -354,6 +359,7 @@ export class ComplianceReportPageComponent {
 
   selectCell(cell: ComplianceCell): void {
     this.documentError.set('');
+    this.resetIntegrityCheck();
     this.selectedLegCell.set(null);
     this.selectedCell.set(cell);
     this.closeAttachForm();
@@ -361,6 +367,7 @@ export class ComplianceReportPageComponent {
 
   selectLegCell(cell: ComplianceLegCell): void {
     this.documentError.set('');
+    this.resetIntegrityCheck();
     this.selectedCell.set(null);
     this.selectedLegCell.set(cell);
     this.closeAttachForm();
@@ -370,6 +377,7 @@ export class ComplianceReportPageComponent {
     this.selectedCell.set(null);
     this.selectedLegCell.set(null);
     this.documentError.set('');
+    this.resetIntegrityCheck();
     this.closeAttachForm();
   }
 
@@ -379,6 +387,31 @@ export class ComplianceReportPageComponent {
 
   async openLegDocument(cell: ComplianceLegCell): Promise<void> {
     await this.openDocumentById(cell.company_certification_id);
+  }
+
+  // ── Document integrity (Этап 3) — checked on click, never automatically.
+  // Scoped to whichever detail panel is currently open; reset whenever the
+  // selection changes so a stale result from a different cell's document
+  // can never be shown against the wrong one.
+  private resetIntegrityCheck(): void {
+    this.integrityChecking.set(false);
+    this.integrityResult.set(null);
+    this.integrityError.set('');
+  }
+
+  async checkIntegrity(companyCertificationId: number | null): Promise<void> {
+    if (companyCertificationId === null) return;
+    this.integrityChecking.set(true);
+    this.integrityResult.set(null);
+    this.integrityError.set('');
+    try {
+      const result = await this.complianceRisk.checkDocumentIntegrity(companyCertificationId);
+      this.integrityResult.set(result);
+    } catch {
+      this.integrityError.set('Could not check document integrity — is the backend running?');
+    } finally {
+      this.integrityChecking.set(false);
+    }
   }
 
   private async openDocumentById(companyCertificationId: number | null): Promise<void> {

@@ -148,6 +148,15 @@ export interface LaneAssessmentDetail extends LaneAssessmentSummary {
   payload: ComplianceAssessment;
 }
 
+// GET /api/company-certifications/{id}/document/integrity (Этап 3).
+export interface DocumentIntegrityResult {
+  status: 'verified' | 'mismatch' | 'missing';
+  expected_sha256: string | null;
+  actual_sha256: string | null;
+  size_bytes: number | null;
+  checked_at: string;
+}
+
 // Shared across every place a compliance status gets rendered (the report
 // matrix, the lane builder's readout, the lane-stop indicators) so the
 // wording and iconography can't drift between them.
@@ -393,6 +402,20 @@ export class ComplianceRiskService {
       }),
     );
     return URL.createObjectURL(blob);
+  }
+
+  // Re-hashes the file on disk server-side and compares it against the
+  // checksum recorded at upload time (Этап 3) — the SHA-256 has been
+  // sitting in the DB since Stage 3 but was never re-checked until now.
+  // Deliberately a separate call the caller triggers on demand, not run
+  // automatically alongside the document fetch above — see the "Check
+  // integrity" button in compliance-report.component.ts.
+  checkDocumentIntegrity(companyCertificationId: number): Promise<DocumentIntegrityResult> {
+    return firstValueFrom(
+      this.http.get<DocumentIntegrityResult>(
+        `${environment.apiUrl}/api/company-certifications/${companyCertificationId}/document/integrity`,
+      ),
+    );
   }
 
   // ── Attaching evidence from a report gap (feature/product-catalog,

@@ -348,6 +348,34 @@
   color: var(--text);
 }
 
+/* ── Document integrity (Этап 3) ─────────────────────────────────────── */
+
+.integrity-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.integrity-badge {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.integrity-badge--verified {
+  background: var(--good-bg);
+  color: var(--good);
+}
+.integrity-badge--mismatch {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+.integrity-badge--missing {
+  background: var(--surface-sunken);
+  color: var(--text-faint);
+}
+
 .snapshot-readonly-banner {
   display: flex;
   align-items: center;

@@ -336,6 +336,19 @@
       >
         {{ openingDocument() ? 'Opening…' : 'Open document' }}
       </button>
+      <div *ngIf="cell.has_document" class="integrity-check">
+        <button type="button" class="button button--ghost button--sm" [disabled]="integrityChecking()" (click)="checkIntegrity(cell.company_certification_id)">
+          {{ integrityChecking() ? 'Checking…' : 'Check integrity' }}
+        </button>
+        <span *ngIf="integrityResult() as result" class="integrity-badge" [class]="'integrity-badge--' + result.status">
+          <ng-container [ngSwitch]="result.status">
+            <ng-container *ngSwitchCase="'verified'">✓ Verified</ng-container>
+            <ng-container *ngSwitchCase="'mismatch'">⚠ Mismatch — file does not match the recorded checksum</ng-container>
+            <ng-container *ngSwitchCase="'missing'">? Missing — no file found on disk</ng-container>
+          </ng-container>
+        </span>
+        <p *ngIf="integrityError()" class="report-error">{{ integrityError() }}</p>
+      </div>
       <p *ngIf="!cell.has_document" class="empty-state-text">
         No document is on file for this record — the status above is based on the evidence source noted
         alone, without a certificate or statement to view.
@@ -360,6 +373,19 @@
         >
           {{ openingDocument() ? 'Opening…' : 'Open document' }}
         </button>
+        <div *ngIf="cell.has_document" class="integrity-check">
+          <button type="button" class="button button--ghost button--sm" [disabled]="integrityChecking()" (click)="checkIntegrity(cell.company_certification_id)">
+            {{ integrityChecking() ? 'Checking…' : 'Check integrity' }}
+          </button>
+          <span *ngIf="integrityResult() as result" class="integrity-badge" [class]="'integrity-badge--' + result.status">
+            <ng-container [ngSwitch]="result.status">
+              <ng-container *ngSwitchCase="'verified'">✓ Verified</ng-container>
+              <ng-container *ngSwitchCase="'mismatch'">⚠ Mismatch — file does not match the recorded checksum</ng-container>
+              <ng-container *ngSwitchCase="'missing'">? Missing — no file found on disk</ng-container>
+            </ng-container>
+          </span>
+          <p *ngIf="integrityError()" class="report-error">{{ integrityError() }}</p>
+        </div>
         <ng-container *ngIf="!viewingSnapshot() && session.canManageCertifications(); else verifyRestrictedStop">
           <p *ngIf="verifyError()" class="report-error">{{ verifyError() }}</p>
           <button
@@ -504,6 +530,19 @@
       >
         {{ openingDocument() ? 'Opening…' : 'Open document' }}
       </button>
+      <div *ngIf="cell.has_document" class="integrity-check">
+        <button type="button" class="button button--ghost button--sm" [disabled]="integrityChecking()" (click)="checkIntegrity(cell.company_certification_id)">
+          {{ integrityChecking() ? 'Checking…' : 'Check integrity' }}
+        </button>
+        <span *ngIf="integrityResult() as result" class="integrity-badge" [class]="'integrity-badge--' + result.status">
+          <ng-container [ngSwitch]="result.status">
+            <ng-container *ngSwitchCase="'verified'">✓ Verified</ng-container>
+            <ng-container *ngSwitchCase="'mismatch'">⚠ Mismatch — file does not match the recorded checksum</ng-container>
+            <ng-container *ngSwitchCase="'missing'">? Missing — no file found on disk</ng-container>
+          </ng-container>
+        </span>
+        <p *ngIf="integrityError()" class="report-error">{{ integrityError() }}</p>
+      </div>
       <p *ngIf="!cell.has_document" class="empty-state-text">
         No document is on file for this record — the status above is based on the evidence source noted
         alone, without a certificate or statement to view.
@@ -527,6 +566,19 @@
         >
           {{ openingDocument() ? 'Opening…' : 'Open document' }}
         </button>
+        <div *ngIf="cell.has_document" class="integrity-check">
+          <button type="button" class="button button--ghost button--sm" [disabled]="integrityChecking()" (click)="checkIntegrity(cell.company_certification_id)">
+            {{ integrityChecking() ? 'Checking…' : 'Check integrity' }}
+          </button>
+          <span *ngIf="integrityResult() as result" class="integrity-badge" [class]="'integrity-badge--' + result.status">
+            <ng-container [ngSwitch]="result.status">
+              <ng-container *ngSwitchCase="'verified'">✓ Verified</ng-container>
+              <ng-container *ngSwitchCase="'mismatch'">⚠ Mismatch — file does not match the recorded checksum</ng-container>
+              <ng-container *ngSwitchCase="'missing'">? Missing — no file found on disk</ng-container>
+            </ng-container>
+          </span>
+          <p *ngIf="integrityError()" class="report-error">{{ integrityError() }}</p>
+        </div>
         <ng-container *ngIf="!viewingSnapshot() && session.canManageCertifications(); else verifyRestrictedLeg">
           <p *ngIf="verifyError()" class="report-error">{{ verifyError() }}</p>
           <button
