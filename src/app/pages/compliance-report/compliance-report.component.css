@@ -310,3 +310,54 @@
 .unknown-explainer strong {
   color: var(--text);
 }
+
+/* ── Assessment history / snapshots (Этап 2) ─────────────────────────── */
+
+.snapshot-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.snapshot-history-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.snapshot-history-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+.snapshot-history-row:hover {
+  color: var(--text);
+}
+
+.snapshot-readonly-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--accent, var(--primary));
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-size: 0.88rem;
+}

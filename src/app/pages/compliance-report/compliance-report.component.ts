@@ -14,6 +14,8 @@ import {
   ComplianceLegCell,
   ComplianceRiskService,
   ComplianceStatus,
+  LaneAssessmentDetail,
+  LaneAssessmentSummary,
 } from '../../core/compliance-risk.service';
 import { SessionStore } from '../../core/session.store';
 
@@ -105,6 +107,27 @@ export class ComplianceReportPageComponent {
   readonly reportLoading = signal(false);
   readonly reportError = signal('');
 
+  // ── Assessment history / snapshots (Этап 2) ─────────────────────────────
+  // viewingSnapshot is null for the live view (the normal case) and holds
+  // a frozen snapshot's full detail while one is open. displayedAssessment
+  // is what the whole matrix/summary below actually renders from — every
+  // existing computed (columns/rows/legColumns/legRows) and the template
+  // read this instead of `assessment` directly, so the same rendering
+  // code serves both without a parallel snapshot-only view.
+  readonly laneAssessments = signal<LaneAssessmentSummary[]>([]);
+  readonly assessmentsLoading = signal(false);
+  readonly assessmentsError = signal('');
+  readonly historyPanelOpen = signal(false);
+  readonly viewingSnapshot = signal<LaneAssessmentDetail | null>(null);
+  readonly snapshotLoading = signal(false);
+  readonly snapshotError = signal('');
+  readonly savingSnapshot = signal(false);
+  readonly saveSnapshotError = signal('');
+
+  readonly displayedAssessment = computed<ComplianceAssessment | null>(
+    () => this.viewingSnapshot()?.payload ?? this.assessment(),
+  );
+
   readonly loadingDemoExample = signal(false);
   readonly demoExampleError = signal('');
 
@@ -145,7 +168,7 @@ export class ComplianceReportPageComponent {
 
   readonly columns = computed<MatrixColumn[]>(() => {
     const seen = new Map<number, MatrixColumn>();
-    for (const cell of this.assessment()?.cells ?? []) {
+    for (const cell of this.displayedAssessment()?.cells ?? []) {
       if (!seen.has(cell.certification_type_id)) {
         seen.set(cell.certification_type_id, { certificationTypeId: cell.certification_type_id, code: cell.certification_code });
       }
@@ -155,7 +178,7 @@ export class ComplianceReportPageComponent {
 
   readonly rows = computed<MatrixRow[]>(() => {
     const byStop = new Map<number, MatrixRow>();
-    for (const cell of this.assessment()?.cells ?? []) {
+    for (const cell of this.displayedAssessment()?.cells ?? []) {
       let row = byStop.get(cell.stop_sequence);
       if (!row) {
         row = { stopSequence: cell.stop_sequence, companyName: cell.company_name, cellsByCertType: new Map() };
@@ -171,7 +194,7 @@ export class ComplianceReportPageComponent {
   // (e.g. an air-only one) are frequently a different set from the stops'.
   readonly legColumns = computed<MatrixColumn[]>(() => {
     const seen = new Map<number, MatrixColumn>();
-    for (const cell of this.assessment()?.leg_cells ?? []) {
+    for (const cell of this.displayedAssessment()?.leg_cells ?? []) {
       if (!seen.has(cell.certification_type_id)) {
         seen.set(cell.certification_type_id, { certificationTypeId: cell.certification_type_id, code: cell.certification_code });
       }
@@ -181,10 +204,10 @@ export class ComplianceReportPageComponent {
 
   readonly legRows = computed<LegRow[]>(() => {
     const byLeg = new Map<number, LegRow>();
-    for (const leg of this.assessment()?.legs ?? []) {
+    for (const leg of this.displayedAssessment()?.legs ?? []) {
       byLeg.set(leg.sequence, { leg, cellsByCertType: new Map() });
     }
-    for (const cell of this.assessment()?.leg_cells ?? []) {
+    for (const cell of this.displayedAssessment()?.leg_cells ?? []) {
       const row = byLeg.get(cell.leg_sequence);
       if (row) row.cellsByCertType.set(cell.certification_type_id, cell);
     }
@@ -197,7 +220,9 @@ export class ComplianceReportPageComponent {
       if (idParam) {
         const id = Number(idParam);
         this.laneId.set(id);
+        this.viewingSnapshot.set(null);
         void this.loadReport(id);
+        void this.loadLaneAssessments(id);
       } else {
         this.laneId.set(null);
         void this.loadLaneList();
@@ -230,6 +255,57 @@ export class ComplianceReportPageComponent {
     } finally {
       this.reportLoading.set(false);
     }
+  }
+
+  async loadLaneAssessments(laneId: number): Promise<void> {
+    this.assessmentsLoading.set(true);
+    this.assessmentsError.set('');
+    try {
+      const result = await this.complianceRisk.listLaneAssessments(laneId);
+      this.laneAssessments.set(result);
+    } catch {
+      this.assessmentsError.set('Could not load snapshot history.');
+    } finally {
+      this.assessmentsLoading.set(false);
+    }
+  }
+
+  toggleHistoryPanel(): void {
+    this.historyPanelOpen.update((v) => !v);
+  }
+
+  async saveSnapshot(): Promise<void> {
+    const laneId = this.laneId();
+    if (laneId === null) return;
+    this.savingSnapshot.set(true);
+    this.saveSnapshotError.set('');
+    try {
+      await this.complianceRisk.createLaneAssessment(laneId);
+      await this.loadLaneAssessments(laneId);
+    } catch {
+      this.saveSnapshotError.set('Could not save a snapshot — is the backend running?');
+    } finally {
+      this.savingSnapshot.set(false);
+    }
+  }
+
+  async viewSnapshot(id: number): Promise<void> {
+    this.snapshotLoading.set(true);
+    this.snapshotError.set('');
+    try {
+      const detail = await this.complianceRisk.getAssessment(id);
+      this.viewingSnapshot.set(detail);
+      this.historyPanelOpen.set(false);
+      this.closeDetail();
+    } catch {
+      this.snapshotError.set('Could not load this snapshot.');
+    } finally {
+      this.snapshotLoading.set(false);
+    }
+  }
+
+  backToLiveView(): void {
+    this.viewingSnapshot.set(null);
   }
 
   openLane(id: number): void {
@@ -325,8 +401,13 @@ export class ComplianceReportPageComponent {
     }
   }
 
+  // A frozen snapshot (Этап 2) is read-only by definition — editing
+  // evidence from inside one wouldn't even mean anything ("attach a
+  // document to what this record looked like six weeks ago"?), so every
+  // write action here — attach, verify — is gated on this too, not just
+  // on cell status/role.
   canAttachDocument(status: ComplianceStatus): boolean {
-    return status === 'unknown' || status === 'expired';
+    return !this.viewingSnapshot() && (status === 'unknown' || status === 'expired');
   }
 
   openAttachForm(): void {

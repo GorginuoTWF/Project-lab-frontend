@@ -41,10 +41,50 @@
 
 <!-- ── Report ──────────────────────────────────────────────────────────── -->
 <ng-container *ngIf="laneId() !== null">
+  <!-- ── Assessment history / snapshots (Этап 2) ───────────────────────────
+       Save freezes the CURRENT live assessment as a new row; it never
+       happens as a side effect of viewing the report (GET .../risk-
+       assessment stays read-only, see risk_assessment.go). Viewing a past
+       snapshot switches the whole matrix below into a visually distinct
+       read-only mode via displayedAssessment(). -->
+  <div class="snapshot-toolbar" *ngIf="!viewingSnapshot()">
+    <button type="button" class="button button--ghost button--sm" [disabled]="savingSnapshot()" (click)="saveSnapshot()">
+      {{ savingSnapshot() ? 'Saving…' : 'Save snapshot' }}
+    </button>
+    <button type="button" class="button button--ghost button--sm" (click)="toggleHistoryPanel()">
+      {{ historyPanelOpen() ? 'Hide history' : 'History (' + laneAssessments().length + ')' }}
+    </button>
+    <p *ngIf="saveSnapshotError()" class="report-error">{{ saveSnapshotError() }}</p>
+  </div>
+
+  <div class="snapshot-history-panel" *ngIf="historyPanelOpen() && !viewingSnapshot()">
+    <p *ngIf="assessmentsLoading()" class="empty-state-text">Loading history…</p>
+    <p *ngIf="assessmentsError()" class="report-error">{{ assessmentsError() }}</p>
+    <p *ngIf="!assessmentsLoading() && !assessmentsError() && laneAssessments().length === 0" class="empty-state-text">
+      No snapshots saved for this lane yet.
+    </p>
+    <button
+      type="button"
+      class="snapshot-history-row"
+      *ngFor="let entry of laneAssessments()"
+      [disabled]="snapshotLoading()"
+      (click)="viewSnapshot(entry.id)"
+    >
+      <span class="status-chip status-chip--sm" [class]="'status-chip--' + entry.overall_status">{{ entry.overall_status }}</span>
+      <span>{{ entry.created_at }}</span>
+    </button>
+    <p *ngIf="snapshotError()" class="report-error">{{ snapshotError() }}</p>
+  </div>
+
+  <div class="snapshot-readonly-banner" *ngIf="viewingSnapshot() as snap">
+    <span>📷 Snapshot from {{ snap.created_at }} — read-only. Nothing here changes if the underlying records are edited.</span>
+    <button type="button" class="button button--ghost button--sm" (click)="backToLiveView()">← Back to live view</button>
+  </div>
+
   <p *ngIf="reportLoading()" class="empty-state-text">Loading compliance report…</p>
   <p *ngIf="reportError()" class="report-error">{{ reportError() }}</p>
 
-  <ng-container *ngIf="assessment() as report">
+  <ng-container *ngIf="displayedAssessment() as report">
     <!--
       "Certificates not required" (feature/product-catalog, Stage 3) is
       its own outcome — a lane whose product has zero requirements would
@@ -320,7 +360,7 @@
         >
           {{ openingDocument() ? 'Opening…' : 'Open document' }}
         </button>
-        <ng-container *ngIf="session.canManageCertifications(); else verifyRestrictedStop">
+        <ng-container *ngIf="!viewingSnapshot() && session.canManageCertifications(); else verifyRestrictedStop">
           <p *ngIf="verifyError()" class="report-error">{{ verifyError() }}</p>
           <button
             type="button"
@@ -332,7 +372,9 @@
           </button>
         </ng-container>
         <ng-template #verifyRestrictedStop>
-          <p class="empty-state-text">Only auditor_qa/admin accounts can verify this record.</p>
+          <p class="empty-state-text">
+            {{ viewingSnapshot() ? 'This is a read-only snapshot — go back to the live view to verify records.' : 'Only auditor_qa/admin accounts can verify this record.' }}
+          </p>
         </ng-template>
       </div>
       <ng-template #noRecordExplainerStop>
@@ -485,7 +527,7 @@
         >
           {{ openingDocument() ? 'Opening…' : 'Open document' }}
         </button>
-        <ng-container *ngIf="session.canManageCertifications(); else verifyRestrictedLeg">
+        <ng-container *ngIf="!viewingSnapshot() && session.canManageCertifications(); else verifyRestrictedLeg">
           <p *ngIf="verifyError()" class="report-error">{{ verifyError() }}</p>
           <button
             type="button"
@@ -497,7 +539,9 @@
           </button>
         </ng-container>
         <ng-template #verifyRestrictedLeg>
-          <p class="empty-state-text">Only auditor_qa/admin accounts can verify this record.</p>
+          <p class="empty-state-text">
+            {{ viewingSnapshot() ? 'This is a read-only snapshot — go back to the live view to verify records.' : 'Only auditor_qa/admin accounts can verify this record.' }}
+          </p>
         </ng-template>
       </div>
       <ng-template #legNoRecordExplainer>

@@ -125,6 +125,29 @@ export interface ComplianceAssessment {
   summary: ComplianceSummary;
 }
 
+// A frozen snapshot of a lane's compliance assessment (Этап 2,
+// lane_assessments.go). overall_status mirrors the live summary's
+// worst_status, with one addition: an all-unknown lane reports
+// "unknown" here instead of "valid" (the live engine's WorstStatus never
+// lets unknown compete to be worst — see lane_assessments.go's
+// overallStatusFromSummary doc comment for why that would be misleading
+// to freeze onto a snapshot label).
+export interface LaneAssessmentSummary {
+  id: number;
+  lane_id: number;
+  requested_by: number | null;
+  created_at: string;
+  overall_status: string;
+}
+
+// GET /api/assessments/{id} — the summary fields plus the full frozen
+// payload, in the exact shape ComplianceAssessment already has (it's the
+// same riskAssessmentResponse JSON, just captured at created_at and never
+// updated afterward).
+export interface LaneAssessmentDetail extends LaneAssessmentSummary {
+  payload: ComplianceAssessment;
+}
+
 // Shared across every place a compliance status gets rendered (the report
 // matrix, the lane builder's readout, the lane-stop indicators) so the
 // wording and iconography can't drift between them.
@@ -241,6 +264,27 @@ export class ComplianceRiskService {
     return firstValueFrom(
       this.http.get<ComplianceAssessment>(`${environment.apiUrl}/api/lanes/${laneId}/risk-assessment${query}`),
     );
+  }
+
+  // ── Assessment history / snapshots (Этап 2) ─────────────────────────────
+  // GET .../risk-assessment above is read-only and never persists
+  // anything — freezing a snapshot is this explicit, separate POST.
+
+  createLaneAssessment(laneId: number, windowDays?: number): Promise<LaneAssessmentSummary> {
+    const query = windowDays !== undefined ? `?window_days=${windowDays}` : '';
+    return firstValueFrom(
+      this.http.post<LaneAssessmentSummary>(`${environment.apiUrl}/api/lanes/${laneId}/assessments${query}`, {}),
+    );
+  }
+
+  listLaneAssessments(laneId: number): Promise<LaneAssessmentSummary[]> {
+    return firstValueFrom(
+      this.http.get<LaneAssessmentSummary[]>(`${environment.apiUrl}/api/lanes/${laneId}/assessments`),
+    );
+  }
+
+  getAssessment(id: number): Promise<LaneAssessmentDetail> {
+    return firstValueFrom(this.http.get<LaneAssessmentDetail>(`${environment.apiUrl}/api/assessments/${id}`));
   }
 
   listCompanies(): Promise<BackendCompany[]> {
