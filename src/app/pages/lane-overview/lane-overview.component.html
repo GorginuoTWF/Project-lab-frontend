@@ -139,11 +139,14 @@
       <div><p class="panel-card__eyebrow">Supply Chain Map</p><h2>{{ store.activeLane().title }}</h2></div>
       <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'">{{ store.activeLane().score }}</span>
     </div>
-    <app-supply-chain-map [points]="store.routeMapPoints()" [fitTrigger]="store.activeLaneId()" (markerClick)="store.selectStop($event)" />
+    <app-supply-chain-map [points]="store.routeMapPoints()" [segments]="store.routeMapSegments()" [fitTrigger]="store.activeLaneId()" (markerClick)="store.selectStop($event)" />
+    <p *ngIf="hasImplausibleLeg()" class="map-card__implausible-note" role="alert">
+      ⚠ This route includes at least one implausible leg — hover the flagged segment on the map for details.
+    </p>
     <div class="map-card__legend">
       <button *ngFor="let point of store.routeMapPoints()" type="button" class="map-card__legend-item" [class.map-card__legend-item--active]="point.isActive" (click)="store.selectStop(point.stopId)">
         <span class="map-card__legend-dot" [class.map-card__legend-dot--warning]="point.tone === 'warning'" [class.map-card__legend-dot--danger]="point.tone === 'negative'"></span>
-        <div><strong>{{ point.code }}</strong><span>{{ point.kind === 'start' ? store.laneEndpoints().start : point.kind === 'destination' ? store.laneEndpoints().destination : point.location }}</span></div>
+        <div><strong>{{ point.code }}</strong><span>{{ point.location }}</span></div>
       </button>
     </div>
   </article>
@@ -155,8 +158,8 @@
     </div>
     <p class="route-inspector__summary">{{ store.selectedStop()?.summary }}</p>
     <div class="route-inspector__stats">
-      <div><span>Start Position</span><strong>{{ store.laneEndpoints().start }}</strong></div>
-      <div><span>Destination</span><strong>{{ store.laneEndpoints().destination }}</strong></div>
+      <div><span>Start Position</span><strong>{{ store.activeLaneEndpoints().start }}</strong></div>
+      <div><span>Destination</span><strong>{{ store.activeLaneEndpoints().destination }}</strong></div>
       <div><span>Lead Time</span><strong>{{ store.selectedStop()?.leadTime }}</strong></div>
       <div><span>Operator</span><strong>{{ store.selectedStop()?.facility }}</strong></div>
     </div>

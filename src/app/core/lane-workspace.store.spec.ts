@@ -77,4 +77,67 @@ describe('LaneWorkspaceStore', () => {
     expect(store.activeLaneId()).toBe(otherLaneId);
     expect(store.activeStopId()).toBeNull();
   });
+
+  // Блок 1 regression: the Selected Checkpoint panel used to read a
+  // page-independent lane-builder draft (routeConfig) instead of the
+  // actually-displayed lane's own stops — so a stale builder draft (e.g.
+  // "Oslo, Norway" -> "London, United Kingdom") leaked into every lane's
+  // panel regardless of which real lane was on screen.
+  it("activeLaneEndpoints reflects the ACTIVE lane's own first/last stop, not the lane-builder's draft routeConfig", () => {
+    store.routeConfig.set({
+      originLocation: 'Oslo, Norway',
+      originSite: '',
+      destinationLocation: 'London, United Kingdom',
+      destinationSite: '',
+      temperature: '2C - 8C (Cold Chain)',
+      serviceLevel: '',
+    });
+
+    const bostonLane = store.laneVariants().find((lane) => lane.id === 'lane-7');
+    expect(bostonLane).toBeTruthy();
+    store.setActiveLane(bostonLane!.id);
+
+    const stops = store.activeLaneStops();
+    const endpoints = store.activeLaneEndpoints();
+    expect(endpoints.start).toBe(stops[0].location);
+    expect(endpoints.destination).toBe(stops[stops.length - 1].location);
+    expect(endpoints.start).not.toContain('Oslo');
+    expect(endpoints.destination).not.toContain('London');
+  });
+
+  it('activeLaneEndpoints changes when switching to a lane from a different group', () => {
+    // 'main' and 'lane-2'..'lane-6' deliberately share the same shipment
+    // (same origin/destination, alternate routing) — 'lane-7' (Boston
+    // group) is a genuinely different shipment and must show different
+    // endpoints.
+    store.setActiveLane('main');
+    const endpointsMain = store.activeLaneEndpoints();
+    store.setActiveLane('lane-7');
+    const endpointsLane7 = store.activeLaneEndpoints();
+
+    expect(endpointsLane7).not.toEqual(endpointsMain);
+  });
+
+  it('routeMapSegments has exactly stops.length - 1 entries and stays in sync when the active lane changes', () => {
+    store.laneVariants().slice(0, 4).forEach((lane) => {
+      store.setActiveLane(lane.id);
+      expect(store.routeMapSegments().length).toBe(store.activeLaneStops().length - 1);
+    });
+  });
+
+  it('selecting a different stop changes selectedStop without changing activeLaneEndpoints', () => {
+    const stops = store.activeLaneStops();
+    expect(stops.length).toBeGreaterThan(1);
+
+    store.selectStop(stops[0].id);
+    const endpointsBefore = store.activeLaneEndpoints();
+    const firstSelected = store.selectedStop();
+
+    store.selectStop(stops[1].id);
+    const endpointsAfter = store.activeLaneEndpoints();
+    const secondSelected = store.selectedStop();
+
+    expect(secondSelected?.id).not.toBe(firstSelected?.id);
+    expect(endpointsAfter).toEqual(endpointsBefore);
+  });
 });

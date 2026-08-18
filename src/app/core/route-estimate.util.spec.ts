@@ -1,6 +1,7 @@
-import { LaneStop, LogisticsLocation } from './models';
+import { GeoCoordinate, LaneStop, LogisticsLocation } from './models';
 import {
   ROUTE_ESTIMATE_CONSTANTS,
+  checkLegPlausibility,
   estimateRoute,
   estimateRouteFromLocations,
   formatEstimatedDistanceKm,
@@ -221,5 +222,39 @@ describe('formatEstimatedDurationHours', () => {
   it('rounds to whole hours only — never shows minutes', () => {
     expect(formatEstimatedDurationHours(14.62)).toBe('~15h');
     expect(formatEstimatedDurationHours(14.2)).toBe('~14h');
+  });
+});
+
+describe('checkLegPlausibility', () => {
+  const brussels: GeoCoordinate = { latitude: 50.901, longitude: 4.4844 };
+  const boston: GeoCoordinate = { latitude: 42.3601, longitude: -71.0589 };
+  const amsterdam: GeoCoordinate = { latitude: 52.3676, longitude: 4.9041 };
+
+  it('flags an intercontinental Ground/Reefer leg with an hour-scale lead time', () => {
+    const result = checkLegPlausibility(brussels, boston, 'Ground/Reefer', '4-5 Hours');
+    expect(result.implausible).toBe(true);
+    expect(result.reason).toContain('Road / Reefer Truck');
+    expect(result.reason).toContain('4-5 Hours');
+  });
+
+  it('does not flag the same intercontinental distance by Air Hub', () => {
+    const result = checkLegPlausibility(brussels, boston, 'Air Hub', '8-9 Hours');
+    expect(result.implausible).toBe(false);
+    expect(result.reason).toBeNull();
+  });
+
+  it('does not flag a short, plausible Ground/Reefer leg', () => {
+    const result = checkLegPlausibility(brussels, amsterdam, 'Ground/Reefer', '4-5 Hours');
+    expect(result.implausible).toBe(false);
+  });
+
+  it('does not flag an intercontinental Ground/Reefer leg whose lead time is not hour-scale (e.g. a day count)', () => {
+    const result = checkLegPlausibility(brussels, boston, 'Ground/Reefer', '5 Days');
+    expect(result.implausible).toBe(false);
+  });
+
+  it('does not flag when either endpoint has no resolvable coordinate', () => {
+    expect(checkLegPlausibility(null, boston, 'Ground/Reefer', '4 Hours').implausible).toBe(false);
+    expect(checkLegPlausibility(brussels, null, 'Ground/Reefer', '4 Hours').implausible).toBe(false);
   });
 });

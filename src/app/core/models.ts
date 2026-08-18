@@ -179,6 +179,18 @@ export interface LaneMapPoint {
   isActive: boolean;
 }
 
+/** One drawn leg of the route map (Блок 1) — the segment's own SVG path plus enough of its transport-mode metadata to style it and answer "what is this leg" on hover, independent of the single combined-path rendering the map used before. */
+export interface MapRouteSegment {
+  d: string;
+  fromIndex: number;
+  toIndex: number;
+  mode: string;
+  carrier: string;
+  leadTime: string;
+  implausible: boolean;
+  implausibleReason: string | null;
+}
+
 export interface GeoCoordinate {
   latitude: number;
   longitude: number;

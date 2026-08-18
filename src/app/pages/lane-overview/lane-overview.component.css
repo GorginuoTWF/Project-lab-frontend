@@ -308,6 +308,15 @@
   background: var(--danger);
 }
 
+.map-card__implausible-note {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
 .route-inspector__summary {
   margin-top: 8px;
 }

@@ -1,7 +1,8 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { buildBuiltInLanes, DEFAULT_LANE_GROUPS, DEFAULT_LANE_STOPS, DEFAULT_REPORT_ROWS, DEFAULT_ROUTE_CONFIG } from './demo-data';
 import { GeoLookupService } from './geo-lookup.service';
-import { buildMapPath, interpolateGeoCoordinate, projectCoordinate, resolveGeoCoordinate } from './map-geometry.service';
+import { buildMapPath, buildMapPathSegments, interpolateGeoCoordinate, projectCoordinate, resolveGeoCoordinate } from './map-geometry.service';
+import { checkLegPlausibility } from './route-estimate.util';
 import {
   BuilderCheckpoint,
   BuilderSegment,
@@ -17,6 +18,7 @@ import {
   LaneVariant,
   LaneVariantId,
   LogisticsLocation,
+  MapRouteSegment,
   MetricCard,
   PlanItem,
   ReportDraft,
@@ -298,6 +300,47 @@ export class LaneWorkspaceStore {
     });
   });
   readonly routeMapPath = computed(() => buildMapPath(this.routeMapPoints()));
+
+  // Блок 1: one entry per drawn leg (stops.length - 1), carrying transport
+  // mode/carrier/lead time so the map can style and explain each leg
+  // individually instead of one uniform-colored line for the whole route,
+  // plus an implausible-leg flag (see checkLegPlausibility) computed from
+  // the same coordinates resolveMapCoordinates already resolves.
+  readonly routeMapSegments = computed<MapRouteSegment[]>(() => {
+    const stops = this.activeLaneStops();
+    const points = this.routeMapPoints();
+    return buildMapPathSegments(points).map((segment) => {
+      const fromStop = stops[segment.fromIndex];
+      const toStop = stops[segment.toIndex];
+      const mode = fromStop?.type ?? '';
+      const leadTime = fromStop?.leadTime ?? '';
+      const plausibility = checkLegPlausibility(
+        fromStop ? resolveGeoCoordinate(fromStop) : null,
+        toStop ? resolveGeoCoordinate(toStop) : null,
+        mode,
+        leadTime,
+      );
+      return {
+        d: segment.d, fromIndex: segment.fromIndex, toIndex: segment.toIndex,
+        mode, carrier: fromStop?.facility ?? '', leadTime,
+        implausible: plausibility.implausible, implausibleReason: plausibility.reason,
+      };
+    });
+  });
+
+  // Блок 1: the ACTIVE lane's own first/last stop location — unlike
+  // laneEndpoints() (which reads the lane-builder's draft routeConfig, used
+  // to preview edits to the 'main' lane before it's saved), this always
+  // matches whatever lane is actually on screen, so the Selected Checkpoint
+  // panel can't show a different lane's endpoints than the one the map is
+  // currently drawing.
+  readonly activeLaneEndpoints = computed(() => {
+    const stops = this.activeLaneStops();
+    return {
+      start: stops[0]?.location ?? 'Origin pending',
+      destination: stops[stops.length - 1]?.location ?? 'Destination pending',
+    };
+  });
 
   setActiveLane(laneId: LaneVariantId): void {
     this.activeLaneId.set(laneId);

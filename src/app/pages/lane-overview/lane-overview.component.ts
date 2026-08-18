@@ -212,6 +212,8 @@ export class LaneOverviewPageComponent {
     return this.store.activeLaneStops()[index] ?? null;
   }
 
+  readonly hasImplausibleLeg = computed(() => this.store.routeMapSegments().some((seg) => seg.implausible));
+
   getTransportCarrierFromStop(stop: LaneStop | null): string {
     if (!stop) return '';
     const planItem = stop.planItems[0];

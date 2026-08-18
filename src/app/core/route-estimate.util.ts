@@ -9,6 +9,7 @@
 
 import { GeoCoordinate, LaneStop, LogisticsLocation } from './models';
 import { resolveGeoCoordinate } from './map-geometry.service';
+import { getTransportModeLabel } from './lane-format.util';
 
 // ── Constants (single source, each value's origin documented) ────────────
 //
@@ -177,6 +178,56 @@ export function estimateRouteFromLocations(
 ): RouteEstimate {
   const coordinates = locations.map((loc) => (loc ? { latitude: loc.lat, longitude: loc.lon } : null));
   return estimateRouteFromCoordinates(coordinates, segmentModes);
+}
+
+// Roughly the shortest plausible intercontinental hop (e.g. Western Europe
+// to the US East Coast) — well below this, "long" road hauls are still
+// physically possible within a country/continent, so flagging them as
+// implausible would produce false positives.
+const IMPLAUSIBLE_LEG_MIN_KM = 3000;
+
+export interface LegPlausibility {
+  implausible: boolean;
+  // Non-null exactly when implausible is true — a human-readable reason
+  // citing the actual numbers, for use directly in a UI warning or report,
+  // never a bare boolean with no explanation of what's wrong.
+  reason: string | null;
+}
+
+/**
+ * Flags a leg whose transport mode and (coordinate-derived) distance can't
+ * both be true at once — e.g. "Road Transportation" spanning an ocean.
+ * Deliberately narrow: only fires on the one unambiguous case this app can
+ * detect from data it already has (mode text + great-circle distance +
+ * whether lead time is expressed in hours at all), not a general "does this
+ * lead time look right for this distance" estimator — that would need the
+ * same speed-table honesty disclaimers as estimateRoute, for a check whose
+ * whole point is to be trustworthy without extra caveats.
+ */
+export function checkLegPlausibility(
+  from: GeoCoordinate | null,
+  to: GeoCoordinate | null,
+  mode: string,
+  leadTime: string,
+): LegPlausibility {
+  if (!from || !to) return { implausible: false, reason: null };
+  // Same keyword match lane-format.util.ts's getTransportModeIconType/
+  // getTransportModeLabel use for this mode family — 'Ground/Reefer' is
+  // this app's actual type string; there is no literal "Road" value, so
+  // matching only that word (as the bug report's own wording suggested)
+  // would silently never fire on real data.
+  const normalizedMode = (mode ?? '').toLowerCase();
+  const isRoad = normalizedMode.includes('ground') || normalizedMode.includes('reefer');
+  const isHourScaleLeadTime = /hour/i.test(leadTime ?? '');
+  if (!isRoad || !isHourScaleLeadTime) return { implausible: false, reason: null };
+
+  const distanceKm = haversineDistanceKm(from, to);
+  if (distanceKm < IMPLAUSIBLE_LEG_MIN_KM) return { implausible: false, reason: null };
+
+  return {
+    implausible: true,
+    reason: `${formatEstimatedDistanceKm(distanceKm)} by ${getTransportModeLabel(mode)} in "${leadTime}" is not physically possible — no road connects this leg.`,
+  };
 }
 
 /** Rounds to the nearest 10 km — a great-circle estimate has no business claiming meter precision. */

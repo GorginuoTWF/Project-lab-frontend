@@ -26,7 +26,13 @@
         <text [attr.x]="hub.px" [attr.y]="hubTextY(hub.py)" [attr.font-size]="labelSize()">{{ hub.city }}</text>
       </g>
     </g>
-    <path *ngIf="mapPathD()" class="map-route" [attr.d]="mapPathD()" [style.stroke-width]="strokeW()" />
+    <path *ngFor="let seg of displaySegments()"
+          class="map-route"
+          [class.map-route--implausible]="seg.implausible"
+          [ngClass]="seg.modeClass"
+          [attr.d]="seg.d"
+          [style.stroke-width]="strokeW()"
+    ><title *ngIf="seg.tooltip">{{ seg.tooltip }}</title></path>
     <g *ngFor="let point of points()"
        class="map-marker"
        [class.map-marker--origin]="point.kind === 'start'"

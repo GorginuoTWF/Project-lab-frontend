@@ -2,7 +2,8 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output, signal, viewChild } from '@angular/core';
 import { buildMapPath, MapGeometryService, projectCoordinate } from '../../core/map-geometry.service';
 import { LOGISTICS_LOCATIONS } from '../../core/demo-data';
-import { LaneMapPoint, MapHub, MapViewBox } from '../../core/models';
+import { getTransportModeIconType } from '../../core/lane-format.util';
+import { LaneMapPoint, MapHub, MapRouteSegment, MapViewBox } from '../../core/models';
 
 const FULL_WORLD: MapViewBox = { x: 0, y: 0, w: 360, h: 220 };
 
@@ -32,6 +33,11 @@ export class SupplyChainMapComponent {
   private readonly mapGeometry = inject(MapGeometryService);
 
   readonly points = input<LaneMapPoint[]>([]);
+  // Блок 1: per-leg mode/carrier/lead-time + implausible-leg data. Optional
+  // — callers that haven't been updated yet (lane-builder, lane-editor,
+  // both still on the pre-Блок-1 `points`-only contract) fall back to one
+  // uniform-styled path built from `points`, same as before this block.
+  readonly segments = input<MapRouteSegment[]>([]);
   readonly fitTrigger = input<unknown>(undefined);
   readonly highlightHubCodes = input<readonly string[]>([]);
   readonly interactiveHubs = input(false);
@@ -56,7 +62,22 @@ export class SupplyChainMapComponent {
   readonly hubR = computed(() => ((this.viewBox().w / FULL_WORLD.w) * 1.1).toFixed(2));
   readonly strokeW = computed(() => ((this.viewBox().w / FULL_WORLD.w) * 0.9).toFixed(2));
 
-  readonly mapPathD = computed(() => buildMapPath(this.points()));
+  /** One renderable path per leg, either from the caller's `segments` (Блок 1, mode-styled + tooltipped) or, when that's empty, a single fallback path covering the whole route (pre-Блок-1 behavior). */
+  readonly displaySegments = computed<{ d: string; modeClass: string; implausible: boolean; tooltip: string }[]>(() => {
+    const provided = this.segments();
+    if (provided.length) {
+      return provided.map((seg) => ({
+        d: seg.d,
+        modeClass: `map-route--${getTransportModeIconType(seg.mode)}`,
+        implausible: seg.implausible,
+        tooltip: seg.implausible && seg.implausibleReason
+          ? `Implausible leg: ${seg.implausibleReason}`
+          : `${seg.mode || 'Transport'} · ${seg.carrier || 'Unknown carrier'} · ${seg.leadTime || 'Lead time TBD'}`,
+      }));
+    }
+    const d = buildMapPath(this.points());
+    return d ? [{ d, modeClass: '', implausible: false, tooltip: '' }] : [];
+  });
 
   private readonly allHubs = computed<MapHub[]>(() =>
     LOGISTICS_LOCATIONS.map((loc) => {

@@ -46,6 +46,26 @@
   stroke-linejoin: round;
   opacity: 0.85;
 }
+/* Блок 1: per-leg dash pattern by transport mode — reuses the existing
+   route color (no new hardcoded hues), differentiated by dash only, so a
+   glance at the map's line style tells you the mode without a legend. */
+.map-route--truck {
+  stroke-dasharray: 2.4 1.4;
+}
+.map-route--ship {
+  stroke-dasharray: 0.4 1.6;
+}
+.map-route--train {
+  stroke-dasharray: 3 1 0.6 1;
+}
+.map-route--courier {
+  stroke-dasharray: 1 1;
+}
+.map-route--implausible {
+  stroke: var(--danger);
+  stroke-dasharray: 1.2 1.2;
+  opacity: 1;
+}
 
 .map-hub {
   cursor: default;

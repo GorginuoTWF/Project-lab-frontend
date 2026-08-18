@@ -42,21 +42,54 @@ export function interpolateGeoCoordinate(
   };
 }
 
+/** The quadratic control point for the arc between two consecutive map points — shared by buildMapPath and buildMapPathSegments so both draw identical curves. */
+function quadraticControlPoint(previous: LaneMapPoint, point: LaneMapPoint): { x: number; y: number } {
+  const dx = point.x - previous.x;
+  const dy = point.y - previous.y;
+  const segDist = Math.sqrt(dx * dx + dy * dy);
+  // Lift scales with segment length so short European hops don't arc into Scandinavia.
+  const distanceLift = Math.max(1.5, Math.min(16, segDist * 0.16));
+  return {
+    x: Number(((previous.x + point.x) / 2).toFixed(2)),
+    y: Number((Math.min(previous.y, point.y) - distanceLift).toFixed(2)),
+  };
+}
+
 /** Builds a smooth SVG path (quadratic curves that arc away from the shorter of the two endpoints) through a list of map points. */
 export function buildMapPath(points: LaneMapPoint[]): string {
   if (!points.length) return '';
   return points.reduce((path, point, index) => {
     if (index === 0) return `M ${point.x} ${point.y}`;
-    const previous = points[index - 1];
-    const dx = point.x - previous.x;
-    const dy = point.y - previous.y;
-    const segDist = Math.sqrt(dx * dx + dy * dy);
-    // Lift scales with segment length so short European hops don't arc into Scandinavia.
-    const distanceLift = Math.max(1.5, Math.min(16, segDist * 0.16));
-    const controlX = Number(((previous.x + point.x) / 2).toFixed(2));
-    const controlY = Number((Math.min(previous.y, point.y) - distanceLift).toFixed(2));
-    return `${path} Q ${controlX} ${controlY} ${point.x} ${point.y}`;
+    const control = quadraticControlPoint(points[index - 1], point);
+    return `${path} Q ${control.x} ${control.y} ${point.x} ${point.y}`;
   }, '');
+}
+
+export interface MapPathSegment {
+  d: string;
+  fromIndex: number;
+  toIndex: number;
+}
+
+/**
+ * Same curve as buildMapPath, but as one independent path string per
+ * consecutive stop pair instead of a single combined path — needed so each
+ * leg can carry its own transport-mode styling and hover tooltip (Блок 1)
+ * instead of the whole route rendering as one uniform-colored line.
+ */
+export function buildMapPathSegments(points: LaneMapPoint[]): MapPathSegment[] {
+  const segments: MapPathSegment[] = [];
+  for (let i = 1; i < points.length; i++) {
+    const previous = points[i - 1];
+    const point = points[i];
+    const control = quadraticControlPoint(previous, point);
+    segments.push({
+      d: `M ${previous.x} ${previous.y} Q ${control.x} ${control.y} ${point.x} ${point.y}`,
+      fromIndex: i - 1,
+      toIndex: i,
+    });
+  }
+  return segments;
 }
 
 function buildRingPath(ring: GeoJsonLinearRing): string {
