@@ -4,9 +4,10 @@ import { Router } from '@angular/router';
 import { getPlanItemCertification, getPlanItemCompany, getPlanItemMode, getTransportModeIconType, getTransportModeLabel } from '../../core/lane-format.util';
 import { LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { RiskEngineService } from '../../core/risk-engine.service';
-import { LaneStop, LaneVariantId, SiteCapabilityRiskFlag } from '../../core/models';
+import { LaneStop, LaneVariantId, NotEvaluatedItem, RiskVerdict, SiteCapabilityRiskFlag } from '../../core/models';
 import { estimateRoute, formatEstimatedDistanceKm, formatEstimatedDurationHours, RouteEstimate } from '../../core/route-estimate.util';
-import { availableTransportModesForSegment, STORAGE_TYPE_LABEL, storageTypeForSite } from '../../core/site-attributes.util';
+import { availableTransportModesForSegment, isControlledSubstanceText, STORAGE_TYPE_LABEL, storageTypeForSite } from '../../core/site-attributes.util';
+import { buildStopComplianceVerdict, buildStopOperationalVerdict, StopComplianceInput } from '../../core/risk-explanation.service';
 import {
   COMPLIANCE_STATUS_ICON,
   COMPLIANCE_STATUS_LABEL,
@@ -17,6 +18,7 @@ import {
 } from '../../core/compliance-risk.service';
 import { SupplyChainMapComponent } from '../../shared/supply-chain-map/supply-chain-map.component';
 import { TransportIconComponent } from '../../shared/transport-icon/transport-icon.component';
+import { RiskExplanationComponent } from '../../shared/risk-explanation/risk-explanation.component';
 
 /** Stage 4 lane-level rollup: how many assessed stops are clean vs. gapped. */
 export interface LaneComplianceSummary {
@@ -37,7 +39,7 @@ export type StopComplianceState =
 @Component({
   selector: 'app-lane-overview-page',
   standalone: true,
-  imports: [CommonModule, SupplyChainMapComponent, TransportIconComponent],
+  imports: [CommonModule, SupplyChainMapComponent, TransportIconComponent, RiskExplanationComponent],
   templateUrl: './lane-overview.component.html',
   styleUrls: ['./lane-overview.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -192,6 +194,54 @@ export class LaneOverviewPageComponent {
     const cells = this.stopComplianceCells(stop);
     if (cells.length === 0) return { kind: 'no-requirements' };
     return { kind: 'assessed', cells };
+  }
+
+  // ── Блок 3: risk explainability ─────────────────────────────────────────
+  // The card's "Operational risk" chip and the Certifications section's
+  // per-cert status chips both open the SAME shared risk-explanation
+  // component — it never recomputes a level itself, it only renders what
+  // risk-explanation.service.ts's builders returned. See that service's
+  // doc comment for why this stays two clearly-labeled domains rather than
+  // one blended score.
+  readonly openRiskExplanation = signal<{ verdict: RiskVerdict; domainLabel: string } | null>(null);
+
+  private stopComplianceInputFor(stop: LaneStop): StopComplianceInput {
+    const state = this.stopComplianceState(stop);
+    return {
+      laneEvaluated: this.complianceLaneIdKnown(),
+      loading: state.kind === 'loading',
+      error: state.kind === 'error' ? state.message : null,
+      companyLinked: state.kind === 'assessed' || state.kind === 'no-requirements',
+      cells: state.kind === 'assessed' ? state.cells : [],
+    };
+  }
+
+  stopOperationalVerdict(stop: LaneStop): RiskVerdict {
+    const lane = this.store.activeLane();
+    const requiresControlledSubstanceHandling =
+      isControlledSubstanceText(lane?.title) || isControlledSubstanceText(lane?.label) || isControlledSubstanceText(lane?.summary);
+    return buildStopOperationalVerdict(stop, requiresControlledSubstanceHandling);
+  }
+
+  stopComplianceVerdict(stop: LaneStop): RiskVerdict {
+    return buildStopComplianceVerdict(stop, this.stopComplianceInputFor(stop));
+  }
+
+  openOperationalExplanation(stop: LaneStop): void {
+    this.openRiskExplanation.set({ verdict: this.stopOperationalVerdict(stop), domainLabel: 'Operational risk' });
+  }
+
+  openComplianceExplanation(stop: LaneStop): void {
+    this.openRiskExplanation.set({ verdict: this.stopComplianceVerdict(stop), domainLabel: 'Compliance risk' });
+  }
+
+  closeRiskExplanation(): void {
+    this.openRiskExplanation.set(null);
+  }
+
+  onRiskExplanationNotEvaluatedAction(_item: NotEvaluatedItem): void {
+    this.closeRiskExplanation();
+    this.goToLaneBuilder();
   }
 
   goToAllLanes(): void {

@@ -1,0 +1,83 @@
+<div class="risk-explanation-backdrop" (click)="onBackdropClick()">
+  <div class="risk-explanation" [class.risk-explanation--blocked]="verdict().level === 'blocked'" (click)="$event.stopPropagation()">
+    <div class="risk-explanation__header">
+      <div>
+        <p class="risk-explanation__domain">{{ domainLabel() }}</p>
+        <h3 class="risk-explanation__level" [class]="'risk-explanation__level--' + verdict().level">{{ levelLabel() }}</h3>
+      </div>
+      <button type="button" class="risk-explanation__close" (click)="close.emit()" aria-label="Close">×</button>
+    </div>
+
+    <p class="risk-explanation__coverage">
+      Evaluated: {{ coveragePct() }}%
+      <span *ngIf="verdict().level === 'insufficient_data'"> — too little data to score this reliably.</span>
+    </p>
+
+    <section *ngIf="blockers().length" class="risk-explanation__section">
+      <h4 class="risk-explanation__section-title risk-explanation__section-title--blocker">Blockers</h4>
+      <div *ngFor="let factor of blockers()" class="risk-factor-row">
+        <div class="risk-factor-row__head">
+          <span class="risk-factor-row__label">{{ factor.label }}</span>
+          <span class="risk-factor-row__source">{{ factorSourceLabel(factor) }}</span>
+          <span class="risk-factor-row__points">{{ factor.points }}</span>
+        </div>
+        <div class="risk-factor-row__values">Observed: <strong>{{ factor.observed }}</strong> · Expected: <strong>{{ factor.expected }}</strong></div>
+        <p class="risk-factor-row__explanation">{{ factor.explanation }}</p>
+      </div>
+    </section>
+
+    <section *ngIf="unknowns().length" class="risk-explanation__section">
+      <h4 class="risk-explanation__section-title risk-explanation__section-title--unknown">Unknown</h4>
+      <div *ngFor="let factor of unknowns()" class="risk-factor-row">
+        <div class="risk-factor-row__head">
+          <span class="risk-factor-row__label">{{ factor.label }}</span>
+          <span class="risk-factor-row__source">{{ factorSourceLabel(factor) }}</span>
+          <span class="risk-factor-row__points">{{ factor.points }}</span>
+        </div>
+        <div class="risk-factor-row__values">Observed: <strong>{{ factor.observed }}</strong> · Expected: <strong>{{ factor.expected }}</strong></div>
+        <p class="risk-factor-row__explanation">{{ factor.explanation }}</p>
+      </div>
+    </section>
+
+    <section *ngIf="notEvaluated().length" class="risk-explanation__section">
+      <h4 class="risk-explanation__section-title">Not evaluated</h4>
+      <div *ngFor="let item of notEvaluated()" class="risk-not-evaluated-row">
+        <div>
+          <span class="risk-not-evaluated-row__source">{{ item.scope === 'leg' ? 'Leg' : 'Stop' }} {{ item.refId }}</span>
+          <p>{{ notEvaluatedReasonText(item) }}</p>
+        </div>
+        <button type="button" class="risk-not-evaluated-row__action" (click)="onNotEvaluatedAction(item, $event)">Fix in planner</button>
+      </div>
+    </section>
+
+    <section *ngIf="otherFactors().length" class="risk-explanation__section">
+      <h4 class="risk-explanation__section-title">Other factors</h4>
+      <div *ngFor="let factor of otherFactors()" class="risk-factor-row">
+        <div class="risk-factor-row__head">
+          <span class="risk-factor-row__label">{{ factor.label }}</span>
+          <span class="risk-factor-row__source">{{ factorSourceLabel(factor) }}</span>
+          <span class="risk-factor-row__points">{{ factor.points }}</span>
+        </div>
+        <div class="risk-factor-row__values">Observed: <strong>{{ factor.observed }}</strong> · Expected: <strong>{{ factor.expected }}</strong></div>
+        <p class="risk-factor-row__explanation">{{ factor.explanation }}</p>
+      </div>
+    </section>
+
+    <section *ngIf="positives().length" class="risk-explanation__section">
+      <h4 class="risk-explanation__section-title risk-explanation__section-title--positive">Positives</h4>
+      <div *ngFor="let factor of positives()" class="risk-factor-row">
+        <div class="risk-factor-row__head">
+          <span class="risk-factor-row__label">{{ factor.label }}</span>
+          <span class="risk-factor-row__source">{{ factorSourceLabel(factor) }}</span>
+          <span class="risk-factor-row__points">+{{ factor.points }}</span>
+        </div>
+        <div class="risk-factor-row__values">Observed: <strong>{{ factor.observed }}</strong> · Expected: <strong>{{ factor.expected }}</strong></div>
+        <p class="risk-factor-row__explanation">{{ factor.explanation }}</p>
+      </div>
+    </section>
+
+    <p *ngIf="!blockers().length && !unknowns().length && !notEvaluated().length && !positives().length && !otherFactors().length" class="risk-explanation__empty">
+      No risk factors were found for this scope.
+    </p>
+  </div>
+</div>

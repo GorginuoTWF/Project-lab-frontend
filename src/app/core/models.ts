@@ -359,6 +359,45 @@ export interface RouteRiskProfile {
   siteCapabilityFlags: SiteCapabilityRiskFlag[];
 }
 
+// Блок 3: risk explainability model, shared by risk-explanation.service.ts
+// (the one place that computes both a verdict AND its explanation — see
+// that file's doc comment) and the risk-explanation component that
+// displays it. Deliberately generic across domains (operational site-
+// capability checks, compliance certification status) and scopes (one
+// stop or a whole lane) — the SAME shape either way, so one explanation
+// component serves every screen that shows a risk badge.
+export type RiskSeverity = 'blocker' | 'major' | 'minor' | 'unknown' | 'positive';
+
+export interface RiskFactor {
+  id: string;
+  label: string;
+  scope: 'lane' | 'stop' | 'leg';
+  refId: string | null;
+  observed: string;
+  expected: string;
+  points: number;
+  severity: RiskSeverity;
+  explanation: string;
+}
+
+export type NotEvaluatedReason = 'company_not_linked' | 'carrier_not_assigned' | 'lead_time_missing' | 'no_data';
+
+export interface NotEvaluatedItem {
+  scope: 'stop' | 'leg';
+  refId: string;
+  reason: NotEvaluatedReason;
+}
+
+export type RiskVerdictLevel = 'blocked' | 'high' | 'medium' | 'low' | 'insufficient_data';
+
+export interface RiskVerdict {
+  level: RiskVerdictLevel;
+  score: number;
+  coverage: number;
+  factors: RiskFactor[];
+  notEvaluated: NotEvaluatedItem[];
+}
+
 export interface ComparisonBar {
   metric: string;
   primaryValue: number;

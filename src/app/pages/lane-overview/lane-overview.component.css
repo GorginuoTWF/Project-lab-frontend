@@ -494,10 +494,38 @@
   color: var(--text-faint);
 }
 
+/* Блок 3: the risk chip is now a real button opening risk-explanation —
+   reset default <button> chrome so it still reads as the same chip. */
+.status-chip--clickable {
+  border: none;
+  cursor: pointer;
+  font: inherit;
+}
+.status-chip--clickable:hover {
+  filter: brightness(1.15);
+}
+
 .timeline-card__cert-cell {
   display: flex;
   flex-direction: column;
   gap: 4px;
+}
+.cert-explain-btn {
+  margin-left: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: none;
+  color: var(--text-faint);
+  font-size: 0.65rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.cert-explain-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary-strong);
 }
 
 .cert-status-empty {

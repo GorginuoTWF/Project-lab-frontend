@@ -1,0 +1,170 @@
+.risk-explanation-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 8, 16, 0.55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8vh 16px;
+  z-index: 60;
+  overflow-y: auto;
+}
+
+.risk-explanation {
+  width: 100%;
+  max-width: 560px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-raised);
+  padding: 20px 22px 22px;
+}
+.risk-explanation--blocked {
+  border-color: var(--danger);
+}
+
+.risk-explanation__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.risk-explanation__domain {
+  margin: 0 0 2px;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-faint);
+}
+.risk-explanation__level {
+  margin: 0;
+  font-size: 1.3rem;
+}
+.risk-explanation__level--blocked, .risk-explanation__level--high {
+  color: var(--danger);
+}
+.risk-explanation__level--medium {
+  color: var(--warn);
+}
+.risk-explanation__level--low {
+  color: var(--good);
+}
+.risk-explanation__level--insufficient_data {
+  color: var(--neutral);
+}
+.risk-explanation__close {
+  background: none;
+  border: none;
+  color: var(--text-faint);
+  font-size: 1.4rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+.risk-explanation__close:hover {
+  color: var(--text);
+}
+
+.risk-explanation__coverage {
+  margin: 10px 0 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.risk-explanation__section {
+  margin-top: 18px;
+}
+.risk-explanation__section-title {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.risk-explanation__section-title--blocker {
+  color: var(--danger);
+}
+.risk-explanation__section-title--unknown {
+  color: var(--warn);
+}
+.risk-explanation__section-title--positive {
+  color: var(--good);
+}
+
+.risk-factor-row {
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+.risk-factor-row__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.risk-factor-row__label {
+  font-weight: 600;
+  color: var(--text);
+}
+.risk-factor-row__source {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+.risk-factor-row__points {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+.risk-factor-row__values {
+  margin-top: 4px;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+.risk-factor-row__explanation {
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.risk-not-evaluated-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--neutral-bg);
+  margin-bottom: 8px;
+}
+.risk-not-evaluated-row__source {
+  font-size: 0.75rem;
+  color: var(--text-faint);
+}
+.risk-not-evaluated-row p {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+.risk-not-evaluated-row__action {
+  flex: none;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-raised);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+.risk-not-evaluated-row__action:hover {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
+
+.risk-explanation__empty {
+  margin-top: 16px;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}

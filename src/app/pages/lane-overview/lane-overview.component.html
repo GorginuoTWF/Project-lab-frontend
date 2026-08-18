@@ -228,7 +228,14 @@
         </div>
         <div class="timeline-card__risk-badge">
           <span class="timeline-card__risk-badge-label">Operational risk</span>
-          <span class="status-chip" [class.status-chip--warning]="stop.riskTone === 'warning'" [class.status-chip--danger]="stop.riskTone === 'negative'">{{ stop.riskTag }}</span>
+          <button
+            type="button"
+            class="status-chip status-chip--clickable"
+            [class.status-chip--warning]="stopOperationalVerdict(stop).level === 'medium'"
+            [class.status-chip--danger]="stopOperationalVerdict(stop).level === 'high' || stopOperationalVerdict(stop).level === 'blocked'"
+            title="Click for the full explanation"
+            (click)="openOperationalExplanation(stop)"
+          >{{ stopOperationalVerdict(stop).level === 'blocked' ? 'Blocked' : stopOperationalVerdict(stop).level === 'high' ? 'High' : stopOperationalVerdict(stop).level === 'medium' ? 'Moderate' : 'Low' }}</button>
         </div>
       </div>
       <div class="timeline-card__details">
@@ -239,7 +246,7 @@
           <span>Storage</span><strong>{{ storageTypeLabel(stop) }}</strong>
         </div>
         <div class="timeline-card__cert-cell">
-          <span>Certifications</span>
+          <span>Certifications<button *ngIf="stopComplianceState(stop).kind === 'assessed'" type="button" class="cert-explain-btn" title="Explain compliance risk for this stop" (click)="openComplianceExplanation(stop)">?</button></span>
           <ng-container [ngSwitch]="stopComplianceState(stop).kind">
             <strong *ngSwitchCase="'not-evaluated'" class="cert-status-empty">
               Not evaluated — <a (click)="goToLaneBuilder()">run Evaluate Compliance</a>
@@ -275,3 +282,11 @@
     </article>
   </ng-container>
 </section>
+
+<app-risk-explanation
+  *ngIf="openRiskExplanation() as explanation"
+  [verdict]="explanation.verdict"
+  [domainLabel]="explanation.domainLabel"
+  (close)="closeRiskExplanation()"
+  (notEvaluatedAction)="onRiskExplanationNotEvaluatedAction($event)"
+/>
