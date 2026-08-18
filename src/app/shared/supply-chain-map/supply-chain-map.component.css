@@ -85,12 +85,26 @@
 .map-hub--interactive:hover circle {
   fill: var(--accent);
 }
-.map-hub text {
+.map-hub__label {
   fill: var(--text-faint);
   font-family: var(--font-ui);
   font-weight: 500;
-  text-anchor: middle;
   pointer-events: none;
+  /* Блок 2: readable against both ocean and land fills without a new
+     hardcoded color — a soft outline in the map's own background tone. */
+  paint-order: stroke;
+  stroke: var(--surface-sunken);
+  stroke-width: 0.6;
+  stroke-linejoin: round;
+}
+/* Блок 2: a label the greedy layout couldn't place without overlapping
+   another one — hidden by default, revealed on hovering its own hub. */
+.map-hub__label--hidden {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.map-hub:hover .map-hub__label--hidden {
+  opacity: 1;
 }
 
 .map-marker {
@@ -101,12 +115,22 @@
   stroke: var(--surface-sunken);
   stroke-width: 0.7;
 }
-.map-marker text {
+.map-marker__label {
   fill: var(--text);
   font-family: var(--font-ui);
   font-weight: 600;
-  text-anchor: middle;
   pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--surface-sunken);
+  stroke-width: 0.7;
+  stroke-linejoin: round;
+}
+.map-marker__label--hidden {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+.map-marker:hover .map-marker__label--hidden {
+  opacity: 1;
 }
 .map-marker--warning circle {
   fill: var(--warn);
@@ -117,8 +141,23 @@
 .map-marker--active circle {
   fill: var(--primary);
 }
-.map-marker--active text {
+.map-marker--active .map-marker__label {
   fill: var(--primary-strong);
+}
+
+/* Блок 2: a cluster badge standing in for 2+ markers too close to draw
+   separately — click to zoom into just that cluster. */
+.map-marker--cluster circle {
+  fill: var(--accent);
+  stroke: var(--surface-sunken);
+  stroke-width: 0.7;
+}
+.map-marker--cluster text {
+  fill: var(--surface-sunken);
+  font-family: var(--font-ui);
+  font-weight: 700;
+  text-anchor: middle;
+  pointer-events: none;
 }
 
 .map-controls {

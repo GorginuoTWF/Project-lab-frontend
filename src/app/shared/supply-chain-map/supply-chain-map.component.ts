@@ -3,6 +3,8 @@ import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, injec
 import { buildMapPath, MapGeometryService, projectCoordinate } from '../../core/map-geometry.service';
 import { LOGISTICS_LOCATIONS } from '../../core/demo-data';
 import { getTransportModeIconType } from '../../core/lane-format.util';
+import { LabelPlacement, layoutMapLabels } from '../../core/map-label-layout.util';
+import { clusterMapPoints, MarkerCluster } from '../../core/map-marker-cluster.util';
 import { LaneMapPoint, MapHub, MapRouteSegment, MapViewBox } from '../../core/models';
 
 const FULL_WORLD: MapViewBox = { x: 0, y: 0, w: 360, h: 220 };
@@ -100,6 +102,79 @@ export class SupplyChainMapComponent {
     });
   });
 
+  private readonly zoomScale = computed(() => this.viewBox().w / FULL_WORLD.w);
+
+  // Блок 2: markers within this many world (FULL_WORLD-scale) units of each
+  // other collapse into one cluster badge — scaled by zoomScale so it
+  // behaves like a fixed on-screen distance at any zoom level, not a fixed
+  // geographic one (the JFK/BOS default-zoom case this exists for is ~1
+  // world unit apart at full-world zoom, comfortably under this).
+  private static readonly CLUSTER_THRESHOLD = 6;
+  private static readonly LABEL_GAP = 1.6;
+
+  readonly markerClusters = computed<MarkerCluster<LaneMapPoint>[]>(() =>
+    clusterMapPoints(this.points(), SupplyChainMapComponent.CLUSTER_THRESHOLD * this.zoomScale()),
+  );
+
+  /** Label placement for each SINGLE (non-clustered) route marker — clustered markers get one combined badge instead (see markerClusters). */
+  readonly markerLabelPlacements = computed<Map<number, LabelPlacement>>(() => {
+    const singles = this.markerClusters().filter((c) => c.members.length === 1).map((c) => c.members[0]);
+    const fontSize = parseFloat(this.labelSize());
+    const gap = SupplyChainMapComponent.LABEL_GAP * this.zoomScale();
+    const inputs = singles.map((point) => ({
+      x: point.x,
+      y: point.y,
+      text: point.label,
+      priority: point.isActive ? 3 : point.kind === 'start' || point.kind === 'destination' ? 2 : 1,
+    }));
+    const placements = layoutMapLabels(inputs, fontSize, gap);
+    const map = new Map<number, LabelPlacement>();
+    singles.forEach((point, index) => map.set(point.stopId, placements[index]));
+    return map;
+  });
+
+  markerLabelPlacement(stopId: number): LabelPlacement {
+    return this.markerLabelPlacements().get(stopId) ?? { visible: true, dx: 0, dy: -parseFloat(this.markerR()) * 3.2, anchor: 'middle' };
+  }
+
+  markerLabelPos(point: LaneMapPoint): { x: number; y: number; anchor: LabelPlacement['anchor'] } {
+    const placement = this.markerLabelPlacement(point.stopId);
+    return { x: point.x + placement.dx, y: point.y + placement.dy, anchor: placement.anchor };
+  }
+
+  /** Same greedy layout as markers, applied to background hub labels independently (hub labels don't currently share collision space with marker labels — see docs/UI_AUDIT_2026-08-17.md for this known scoping limit). */
+  readonly hubLabelPlacements = computed<Map<string, LabelPlacement>>(() => {
+    const hubs = this.visibleHubs();
+    const fontSize = parseFloat(this.labelSize());
+    const gap = SupplyChainMapComponent.LABEL_GAP * this.zoomScale();
+    const routeCodes = new Set(this.points().map((p) => p.code));
+    const highlighted = new Set(this.highlightHubCodes());
+    const inputs = hubs.map((hub) => ({
+      x: hub.px,
+      y: hub.py,
+      text: hub.city,
+      priority: routeCodes.has(hub.code) || highlighted.has(hub.code) ? 2 : 1,
+    }));
+    const placements = layoutMapLabels(inputs, fontSize, gap);
+    const map = new Map<string, LabelPlacement>();
+    hubs.forEach((hub, index) => map.set(hub.code, placements[index]));
+    return map;
+  });
+
+  hubLabelPos(hub: MapHub): { x: number; y: number; anchor: LabelPlacement['anchor']; visible: boolean } {
+    const placement = this.hubLabelPlacements().get(hub.code) ?? { visible: true, dx: 0, dy: -parseFloat(this.hubR()) * 4.0, anchor: 'middle' as const };
+    return { x: hub.px + placement.dx, y: hub.py + placement.dy, anchor: placement.anchor, visible: placement.visible };
+  }
+
+  onClusterClick(cluster: MarkerCluster<LaneMapPoint>, event: Event): void {
+    event.stopPropagation();
+    if (cluster.members.length === 1) {
+      this.markerClick.emit(cluster.members[0].stopId);
+      return;
+    }
+    this.fitToPoints(cluster.members);
+  }
+
   constructor() {
     this.mapGeometry.ensureLoaded();
     // Automation: re-fit whenever the caller-supplied trigger changes,
@@ -121,10 +196,6 @@ export class SupplyChainMapComponent {
   onHubClick(hub: MapHub, event: Event): void {
     event.stopPropagation();
     if (this.interactiveHubs()) this.hubClick.emit(hub);
-  }
-
-  onMarkerClick(stopId: number): void {
-    this.markerClick.emit(stopId);
   }
 
   onWheel(event: WheelEvent): void {
@@ -186,14 +257,6 @@ export class SupplyChainMapComponent {
 
   fitNow(): void {
     this.fitToPoints(this.points());
-  }
-
-  markerTextY(cy: number): string {
-    return (cy - parseFloat(this.markerR()) * 3.2).toFixed(2);
-  }
-
-  hubTextY(cy: number): string {
-    return (cy - parseFloat(this.hubR()) * 4.0).toFixed(2);
   }
 
   private fitToPoints(points: LaneMapPoint[]): void {

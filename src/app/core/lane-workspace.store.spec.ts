@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { LaneWorkspaceStore } from './lane-workspace.store';
 import { LaneStopDraft, ReportDraft } from './models';
+import { estimateLabelWidth, layoutMapLabels } from './map-label-layout.util';
+import { clusterMapPoints } from './map-marker-cluster.util';
 
 describe('LaneWorkspaceStore', () => {
   let store: LaneWorkspaceStore;
@@ -139,5 +141,48 @@ describe('LaneWorkspaceStore', () => {
 
     expect(secondSelected?.id).not.toBe(firstSelected?.id);
     expect(endpointsAfter).toEqual(endpointsBefore);
+  });
+
+  // Блок 2 acceptance criterion: on the demo lane (lane-7, BRU -> JFK ->
+  // BOS — the exact route from the reported bug, whose JFK/Boston markers
+  // sit close together at default/full-world zoom), no two VISIBLE labels'
+  // boxes overlap. Reproduces exactly what SupplyChainMapComponent does
+  // (cluster, then lay out labels for the resulting singles) against real
+  // projected coordinates, at the app's actual default zoom (zoomScale 1).
+  it('produces no overlapping visible labels for the BRU -> JFK -> BOS demo lane at default zoom', () => {
+    store.setActiveLane('lane-7');
+    const points = store.routeMapPoints();
+    expect(points.length).toBeGreaterThan(1);
+
+    const zoomScale = 1; // default/full-world zoom, matching the reported bug's screenshot
+    const clusters = clusterMapPoints(points, 6 * zoomScale);
+    const singles = clusters.filter((c) => c.members.length === 1).map((c) => c.members[0]);
+    const fontSize = 3;
+    const gap = 1.6 * zoomScale;
+    const inputs = singles.map((p) => ({ x: p.x, y: p.y, text: p.label, priority: p.isActive ? 3 : 1 }));
+    const placements = layoutMapLabels(inputs, fontSize, gap);
+
+    function boxOf(i: number) {
+      const p = singles[i];
+      const placement = placements[i];
+      const width = estimateLabelWidth(p.label, fontSize);
+      const height = fontSize * 1.3;
+      let x0: number, x1: number;
+      if (placement.anchor === 'start') { x0 = p.x + placement.dx; x1 = x0 + width; }
+      else if (placement.anchor === 'end') { x0 = p.x + placement.dx - width; x1 = p.x + placement.dx; }
+      else { x0 = p.x + placement.dx - width / 2; x1 = p.x + placement.dx + width / 2; }
+      const y0 = p.y + placement.dy - height / 2;
+      return { x0, y0, x1, y1: y0 + height };
+    }
+
+    const visible = placements.map((p, i) => (p.visible ? i : -1)).filter((i) => i >= 0);
+    for (let a = 0; a < visible.length; a++) {
+      for (let b = a + 1; b < visible.length; b++) {
+        const boxA = boxOf(visible[a]);
+        const boxB = boxOf(visible[b]);
+        const overlap = boxA.x0 < boxB.x1 && boxA.x1 > boxB.x0 && boxA.y0 < boxB.y1 && boxA.y1 > boxB.y0;
+        expect(overlap).toBe(false);
+      }
+    }
   });
 });

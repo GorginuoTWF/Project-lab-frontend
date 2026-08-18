@@ -23,7 +23,7 @@
          (click)="onHubClick(hub, $event)"
       >
         <circle [attr.cx]="hub.px" [attr.cy]="hub.py" [attr.r]="hubR()" />
-        <text [attr.x]="hub.px" [attr.y]="hubTextY(hub.py)" [attr.font-size]="labelSize()">{{ hub.city }}</text>
+        <text *ngIf="hubLabelPos(hub) as pos" class="map-hub__label" [class.map-hub__label--hidden]="!pos.visible" [attr.x]="pos.x" [attr.y]="pos.y" [attr.text-anchor]="pos.anchor" [attr.font-size]="labelSize()">{{ hub.city }}</text>
       </g>
     </g>
     <path *ngFor="let seg of displaySegments()"
@@ -33,17 +33,32 @@
           [attr.d]="seg.d"
           [style.stroke-width]="strokeW()"
     ><title *ngIf="seg.tooltip">{{ seg.tooltip }}</title></path>
-    <g *ngFor="let point of points()"
-       class="map-marker"
-       [class.map-marker--origin]="point.kind === 'start'"
-       [class.map-marker--destination]="point.kind === 'destination'"
-       [class.map-marker--warning]="point.tone === 'warning'"
-       [class.map-marker--danger]="point.tone === 'negative'"
-       [class.map-marker--active]="point.isActive"
-       (click)="onMarkerClick(point.stopId)"
-    >
-      <circle [attr.cx]="point.x" [attr.cy]="point.y" [attr.r]="markerR()" />
-      <text [attr.x]="point.x" [attr.y]="markerTextY(point.y)" [attr.font-size]="labelSize()">{{ point.label }}</text>
+    <!-- Блок 2: markers within CLUSTER_THRESHOLD of each other (e.g. JFK
+         and BOS at default zoom) collapse into one cluster badge instead of
+         drawing overlapping markers/labels — expands by zooming in (labels
+         separate naturally) or by clicking the cluster (fits the map to
+         just its members). -->
+    <g *ngFor="let cluster of markerClusters()">
+      <g *ngIf="cluster.members.length === 1; else clusterGroup"
+         class="map-marker"
+         [class.map-marker--origin]="cluster.members[0].kind === 'start'"
+         [class.map-marker--destination]="cluster.members[0].kind === 'destination'"
+         [class.map-marker--warning]="cluster.members[0].tone === 'warning'"
+         [class.map-marker--danger]="cluster.members[0].tone === 'negative'"
+         [class.map-marker--active]="cluster.members[0].isActive"
+         (click)="onClusterClick(cluster, $event)"
+      >
+        <circle [attr.cx]="cluster.members[0].x" [attr.cy]="cluster.members[0].y" [attr.r]="markerR()" />
+        <text *ngIf="markerLabelPos(cluster.members[0]) as pos" class="map-marker__label" [class.map-marker__label--hidden]="!markerLabelPlacement(cluster.members[0].stopId).visible" [attr.x]="pos.x" [attr.y]="pos.y" [attr.text-anchor]="pos.anchor" [attr.font-size]="labelSize()">{{ cluster.members[0].label }}</text>
+        <title>{{ cluster.members[0].label }}</title>
+      </g>
+      <ng-template #clusterGroup>
+        <g class="map-marker map-marker--cluster" (click)="onClusterClick(cluster, $event)">
+          <circle [attr.cx]="cluster.x" [attr.cy]="cluster.y" [attr.r]="markerR()" />
+          <text [attr.x]="cluster.x" [attr.y]="cluster.y" [attr.font-size]="labelSize()" text-anchor="middle" dominant-baseline="central">{{ cluster.members.length }}</text>
+          <title>{{ cluster.members.length }} stops here — click to zoom in: {{ cluster.members.map(m => m.label).join(', ') }}</title>
+        </g>
+      </ng-template>
     </g>
   </svg>
   <div class="map-controls" aria-hidden="true">
