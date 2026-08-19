@@ -266,6 +266,20 @@ a {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.14);
 }
+/* Блок 5 (docs/UI_AUDIT_2026-08-17.md): Chrome forces its own background on
+   an autofilled input and ignores `background` overrides directly — the
+   documented workaround is an inset box-shadow large enough to cover the
+   whole field, painted in the field's own existing surface token instead
+   of Chrome's default pale yellow. autocomplete="off" (added to the
+   specific inputs this affected) stops Chrome from OFFERING to fill most
+   of them, but doesn't reliably stop its address/name heuristics from
+   filling some fields anyway — this is the belt-and-suspenders half of
+   the same fix, applied globally so it isn't just a lane-builder patch. */
+.field input:-webkit-autofill {
+  -webkit-text-fill-color: var(--text);
+  box-shadow: 0 0 0 1000px var(--surface-sunken) inset;
+  transition: background-color 9999s ease-in-out 0s;
+}
 .field--wide,
 .field--full {
   grid-column: span 2;
