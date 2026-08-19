@@ -5,12 +5,18 @@
 // anywhere: every "demo" value is derived from a stable hash of the site's
 // own id, so the same stop always yields the same result on every render.
 //
-// IMPORTANT — what this module does NOT claim to do: neither the backend
-// `companies` table nor `products` table has any column for this today
-// (see migrations/0002_companies.sql, 0004_products.sql in the backend
-// repo — company has only name/country/role; product has only name). So
-// these values can only ever be a deterministic, demo-quality STAND-IN for
-// real site/product attributes, not a real fact fetched from anywhere. The
+// IMPORTANT — what this module does NOT claim to do: the backend
+// `products` table still has no column for this (see migrations/
+// 0004_products.sql — product has only name). `companies` did not either
+// until migrations/0024_company_city_and_storage_type.sql (round 3) added a
+// real `storage_type` column — but this module's STORAGE_TYPES vocabulary
+// was never reconciled with that column's CHECK constraint (round 4 audit:
+// this file said 'frozen', the backend says 'frozen_minus_20' — same
+// concept, renamed here to match). Even reconciled, this module still
+// computes its value from a deterministic hash of the site id, not by
+// reading the real company row — so it remains a demo-quality STAND-IN for
+// a real site/product attribute lookup, not a real fact fetched from
+// anywhere. The
 // two required risk linkages below (deriveSiteCapabilityRiskFlags) are
 // wired into RiskEngineService's real, already-existing CLIENT-SIDE
 // operational-risk score — a genuine, testable effect, not a decorative
@@ -25,7 +31,7 @@ import { LaneStop, SiteCapabilityRiskFlag } from './models';
 export const STORAGE_TYPES = [
   'ambient',
   'cold_chain_2_8',
-  'frozen',
+  'frozen_minus_20',
   'bonded_warehouse',
   'controlled_substance_vault',
   'cross_dock',
@@ -39,7 +45,7 @@ export type StorageType = (typeof STORAGE_TYPES)[number];
 export const STORAGE_TYPE_LABEL: Record<StorageType, string> = {
   ambient: 'Ambient',
   cold_chain_2_8: 'Cold Chain (2-8°C)',
-  frozen: 'Frozen',
+  frozen_minus_20: 'Frozen',
   bonded_warehouse: 'Bonded Warehouse',
   controlled_substance_vault: 'Controlled Substance Vault',
   cross_dock: 'Cross-Dock',
@@ -191,7 +197,7 @@ export const CAPABILITY_MATRIX: Record<StorageType, readonly HandlingRequirement
   cross_dock: ['ambient'],
   controlled_substance_vault: ['ambient'],
   cold_chain_2_8: ['ambient', 'cold_chain_2_8'],
-  frozen: ['ambient', 'cold_chain_2_8', 'frozen_minus_20'],
+  frozen_minus_20: ['ambient', 'cold_chain_2_8', 'frozen_minus_20'],
   unspecified: [],
 };
 
@@ -211,7 +217,7 @@ export interface CapabilityConflict {
 
 /**
  * The pre-selection check Block 2 asks for: names BOTH sides of a
- * conflict and the specific site, not a generic warning — e.g. "dhl
+ * conflict and the specific site, not a generic warning — e.g. "Meridian
  * office (Brussels) — bonded_warehouse, mode 2-8C unavailable".
  */
 export function checkTemperatureCapabilityConflict(

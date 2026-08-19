@@ -123,9 +123,12 @@ that's ever proposed.
 
 ## Known gaps (see docs/UI_AUDIT_2026-08-17.md for the full audit)
 
-- `analysis` and `compliance-report` pages do not yet call into `risk-explanation` —
-  only `lane-overview`'s stop card does. The model and component are ready; wiring the
-  other two screens is unstarted work, not a design limitation.
+- `analysis` and `compliance-report` pages still do not call into `risk-explanation`
+  (round 4 audit: reconfirmed by grep, zero matches in either page). `lane-editor`'s
+  stop card DOES call it (`buildStopOperationalVerdict`, wired since this section was
+  first written) alongside `lane-overview` — the "only lane-overview" framing below is
+  stale and corrected here. The model and component are ready; wiring `analysis` and
+  `compliance-report` is unstarted work, not a design limitation.
 - `buildLaneComplianceVerdict` exists and is tested but isn't yet called from anywhere in
   the UI — `lane-overview` only builds STOP-level verdicts today. A lane-level badge
   (e.g. on the map header, alongside the Score chip) would use it directly.
@@ -133,16 +136,21 @@ that's ever proposed.
   weight by how many certificates were required at that stop. A stop with 1 of 5 required
   certs `unknown` counts the same as a stop with 5 of 5 `unknown` for coverage purposes
   (though both still individually surface every unknown cert as its own factor).
-- **`unverified_site` and `company_not_linked` are not yet `NotEvaluatedItem` entries**
-  (Блок 2, round 2). `lane-builder.component.html`'s custom-site fallback input shows an
-  inline "Unverified site — excluded from evaluation coverage until linked to a real
-  company" hint at entry time, and `checkTemperatureCapabilityConflict`
-  (`site-attributes.util.ts`) already refuses to claim compatibility for an `unspecified`
-  site capability. But neither of those facts is threaded through to
-  `buildStopComplianceVerdict`/`buildStopOperationalVerdict` as an actual
-  `NotEvaluatedItem` with `coverage` reduced — a stop with a free-text/unverified site or a
-  literal `COMPANY: TBD` facility name can still show a normal-looking `RiskVerdict` with
-  full coverage today. Doing this properly needs `LaneStop`/`ComplianceCell` to carry
+- **`unverified_site` is not yet a `NotEvaluatedItem` reason; `company_not_linked` now
+  is (round 4 audit correction — this bullet previously claimed neither was wired).**
+  `complianceNotEvaluated` (`risk-explanation.service.ts`) already returns
+  `{ notEvaluated: [{ scope: 'stop', refId, reason: 'company_not_linked' }], coverage: 0 }`
+  when `!compliance.companyLinked`, and `buildStopComplianceVerdict` calls it directly —
+  covered by `risk-explanation.service.spec.ts`. `unverified_site` is genuinely still
+  unwired: no `NotEvaluatedReason` for it exists anywhere in `models.ts`.
+  `lane-builder.component.html`'s custom-site fallback input shows an inline "Unverified
+  site — excluded from evaluation coverage until linked to a real company" hint at entry
+  time, and `checkTemperatureCapabilityConflict` (`site-attributes.util.ts`) already
+  refuses to claim compatibility for an `unspecified` site capability — but neither of
+  those facts is threaded through to `buildStopComplianceVerdict`/
+  `buildStopOperationalVerdict` as an actual `NotEvaluatedItem` with `coverage` reduced;
+  a stop with a free-text/unverified site can still show a normal-looking `RiskVerdict`
+  with full coverage today. Doing this properly needs `LaneStop`/`ComplianceCell` to carry
   whether the site behind them is catalog-linked or free-text, which isn't part of either
   wire shape yet — that's backend-adjacent plumbing (a `company_id IS NULL` /
   `unverified_site` flag on the assessed stop), not something `risk-explanation.service.ts`

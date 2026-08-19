@@ -138,7 +138,7 @@ describe('deriveSiteCapabilityRiskFlags — the two required linkages', () => {
   // incorrectly flagged this as a conflict.
   it('does not flag a cold-chain (2-8C) requirement at a frozen site — frozen legitimately covers it', () => {
     let id = 1;
-    while (storageTypeForSite(id) !== 'frozen') id++;
+    while (storageTypeForSite(id) !== 'frozen_minus_20') id++;
     const stop = makeStop({ id, temperature: '2C - 8C (Cold Chain)' });
 
     const flags = deriveSiteCapabilityRiskFlags([stop], { requiresControlledSubstanceHandling: false });
@@ -200,9 +200,9 @@ describe('deriveHandlingRequirement', () => {
 
 describe('CAPABILITY_MATRIX / siteCapabilityCoversRequirement', () => {
   it('a colder site covers every less-demanding requirement (domain fix: frozen covers 2-8C)', () => {
-    expect(siteCapabilityCoversRequirement('frozen', 'frozen_minus_20')).toBe(true);
-    expect(siteCapabilityCoversRequirement('frozen', 'cold_chain_2_8')).toBe(true);
-    expect(siteCapabilityCoversRequirement('frozen', 'ambient')).toBe(true);
+    expect(siteCapabilityCoversRequirement('frozen_minus_20', 'frozen_minus_20')).toBe(true);
+    expect(siteCapabilityCoversRequirement('frozen_minus_20', 'cold_chain_2_8')).toBe(true);
+    expect(siteCapabilityCoversRequirement('frozen_minus_20', 'ambient')).toBe(true);
   });
 
   it('a warmer site never covers a colder requirement', () => {
@@ -229,11 +229,11 @@ describe('CAPABILITY_MATRIX / siteCapabilityCoversRequirement', () => {
 });
 
 describe('checkTemperatureCapabilityConflict', () => {
-  it('flags a real conflict naming both the site and both sides of the mismatch (the reported dhl office / bonded_warehouse / 2-8C case)', () => {
-    const result = checkTemperatureCapabilityConflict('dhl office (Brussels)', 'bonded_warehouse', '2C - 8C (Cold Chain)');
+  it('flags a real conflict naming both the site and both sides of the mismatch (the reported carrier office / bonded_warehouse / 2-8C case)', () => {
+    const result = checkTemperatureCapabilityConflict('carrier office (Brussels)', 'bonded_warehouse', '2C - 8C (Cold Chain)');
     expect(result.conflict).toBe(true);
     expect(result.unverified).toBe(false);
-    expect(result.reason).toContain('dhl office (Brussels)');
+    expect(result.reason).toContain('carrier office (Brussels)');
     expect(result.reason).toContain('bonded_warehouse');
     expect(result.reason).toContain('cold_chain_2_8');
   });

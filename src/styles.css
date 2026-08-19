@@ -767,6 +767,14 @@ a {
 .status-chip--expired { background: var(--danger-bg); color: var(--danger); }
 .status-chip--not_held { background: rgba(56, 189, 248, 0.14); color: var(--accent); }
 .status-chip--unknown { background: var(--neutral-bg); color: var(--neutral); border: 1px dashed var(--neutral); }
+/* Round 4 audit: overall_status can be 'no_requirements' (overallStatusFromSummary,
+   Project-lab-backend/lane_assessments.go) on a snapshot's history-row chip
+   (compliance-report.component.html), which had no rule of its own and was only
+   reading as green by falling through to .status-chip's own default color — the
+   same visual result compliance-report's live-view already gives this case
+   deliberately (its own hardcoded status-chip--valid), now made explicit here too
+   instead of depending on that coincidence. */
+.status-chip--no_requirements { background: var(--good-bg); color: var(--good); }
 
 /* Shared with the lane builder's compliance evaluation error and the
    compliance report's load-failure messages. */
