@@ -47,3 +47,14 @@ go.sum
 # System files
 .DS_Store
 Thumbs.db
+
+# Per-machine "don't ask again" Claude Code approvals — .claude/settings.json
+# itself (the committed permission policy) stays tracked; see docs/DEV_SETUP.md.
+.claude/settings.local.json
+
+# Playwright e2e (Блок 4): everything except one deliberately-committed
+# screenshot set kept for the report — see e2e/README or the e2e section
+# below for which directory that is.
+/test-results/
+/playwright-report/
+/playwright/.cache/
