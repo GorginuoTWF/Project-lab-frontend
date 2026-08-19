@@ -44,7 +44,6 @@ export class LaneEditorPageComponent {
   readonly laneStatusOptions = ['Active', 'Contingency', 'Draft', 'Archived'] as const;
 
   readonly editorProps = signal<EditorProps>({ label: '', priority: 'Normal', laneStatus: 'Active', summary: '' });
-  readonly editorDepartureDate = signal('');
   readonly stopFormOpen = signal(false);
   readonly editingStopId = signal<number | null>(null);
   stopDraft: LaneStopDraft = createLaneStopDraft(undefined, this.store.routeConfig().temperature);
@@ -54,21 +53,18 @@ export class LaneEditorPageComponent {
   private readonly complianceCompanies = signal<BackendCompany[]>([]);
   readonly complianceCarrierCompanies = computed(() => this.complianceCompanies().filter((c) => c.role === 'carrier'));
 
-  readonly departureMinDate = computed(() => new Date().toISOString().slice(0, 10));
-
-  // Departure TIME was removed (feature/carrier-compliance, Stage 1) —
-  // certificate validity is checked by date, not time of day. The arrival
-  // preview below is date-only now, driven by each stop's leadTime read
-  // as a duration in hours (same parsing as before, just no time-of-day
-  // starting point).
+  // Блок 1 (round 2): no departure date is collected anymore — this
+  // preview anchors on "now" instead of a user-typed date (same change as
+  // lane-builder.component.ts's builderArrivalDates). Estimated only;
+  // this page edits the frontend's own local LaneVariant model and never
+  // talks to the backend compliance engine at all.
   readonly editorArrivalDates = computed<string[]>(() => {
-    const d = this.editorDepartureDate();
+    const now = new Date().toISOString().slice(0, 10);
     const stops = this.store.activeLaneStops();
-    if (!d) return stops.map(() => '');
     let cumulativeHours = 0;
     let broken = false;
     return stops.map((stop, i) => {
-      if (i === 0) return d;
+      if (i === 0) return now;
       if (broken) return '';
       const hrs = parseDurationHrs(stop.leadTime);
       if (hrs === null || hrs <= 0) {
@@ -76,7 +72,7 @@ export class LaneEditorPageComponent {
         return '';
       }
       cumulativeHours += hrs;
-      const date = new Date(`${d}T00:00:00`);
+      const date = new Date(`${now}T00:00:00`);
       date.setDate(date.getDate() + Math.ceil(cumulativeHours / 24));
       return date.toISOString().slice(0, 10);
     });

@@ -300,13 +300,16 @@
               </select>
             </label>
             <label class="field">
-              <span>Expected Arrival</span>
-              <!-- Computed from the departure date plus every leg's expected
-                   duration up to this point (feature/carrier-compliance,
-                   Stage 5) — not typed by hand, so it can't drift out of
-                   sync with what the compliance engine actually checked. -->
-              <input type="date" [value]="checkpointArrivalDate(i)" disabled />
-              <span *ngIf="!checkpointArrivalDate(i)" class="field-hint">Fill in a departure date and every leg duration up to here to compute this.</span>
+              <span>Est. Arrival</span>
+              <!-- Computed from "now" plus every leg's expected duration up
+                   to this point (feature/carrier-compliance, Stage 5; Блок 1
+                   round 2: anchored on "now" rather than a typed departure
+                   date, which no longer exists) — not typed by hand, so it
+                   can't drift out of sync with what the compliance engine
+                   actually checks. A preview only — the backend computes
+                   its own authoritative version at evaluation time. -->
+              <input type="date" [value]="checkpointArrivalDate(i)" disabled title="Estimated — the backend computes its own authoritative version of this when you Evaluate Compliance." />
+              <span *ngIf="!checkpointArrivalDate(i)" class="field-hint">Fill in every leg duration up to here to compute this.</span>
             </label>
             <div class="stop-compliance-indicator" *ngIf="complianceCellsForStop(i).length">
               <span *ngFor="let cell of complianceCellsForStop(i)" class="status-chip" [class]="'status-chip--' + cell.status" [title]="cell.certification_code + ': ' + cell.reason">
@@ -336,9 +339,9 @@
             </select>
           </label>
           <label class="field field--compact">
-            <span>Expected Arrival</span>
-            <input type="date" [value]="destArrivalDate()" disabled />
-            <span *ngIf="!destArrivalDate()" class="field-hint">Fill in a departure date and every leg duration to compute this.</span>
+            <span>Est. Arrival</span>
+            <input type="date" [value]="destArrivalDate()" disabled title="Estimated — the backend computes its own authoritative version of this when you Evaluate Compliance." />
+            <span *ngIf="!destArrivalDate()" class="field-hint">Fill in every leg duration to compute this.</span>
           </label>
           <div class="stop-compliance-indicator" *ngIf="complianceCellsForStop('destination').length">
             <span *ngFor="let cell of complianceCellsForStop('destination')" class="status-chip" [class]="'status-chip--' + cell.status" [title]="cell.certification_code + ': ' + cell.reason">

@@ -58,12 +58,6 @@
       <textarea rows="2" [ngModel]="editorProps().summary" (ngModelChange)="patchEditorProps({ summary: $event })" placeholder="Lane description..."></textarea>
     </label>
   </div>
-  <div class="departure-row">
-    <label class="field">
-      <span>Departure Date</span>
-      <input type="date" [ngModel]="editorDepartureDate()" (ngModelChange)="editorDepartureDate.set($event)" [attr.min]="departureMinDate()" />
-    </label>
-  </div>
   <div class="editor-save-row">
     <button type="button" class="button button--primary" (click)="saveEditorProps()">Save Properties</button>
   </div>
@@ -173,10 +167,10 @@
         </div>
         <div class="timeline-card__details">
           <div><span>Mode</span><strong>{{ stop.type }}</strong></div>
-          <div><span>Temp</span><strong>{{ stop.temperature }}</strong></div>
+          <div title="What this cargo needs at this stop."><span>Required Handling</span><strong>{{ stop.temperature }}</strong></div>
           <div><span>Certification</span><strong>{{ stop.complianceStatus }}</strong></div>
           <div><span>Expected Lead Time</span><strong>{{ formatLeadTime(stop.leadTime) }}</strong></div>
-          <div *ngIf="editorArrivalDates()[i]"><span>{{ i === 0 ? 'Departure' : 'Arrival' }}</span><strong class="arrival-time-value">{{ editorArrivalDates()[i] }}</strong></div>
+          <div *ngIf="editorArrivalDates()[i]" title="Estimated from now plus cumulative lead time — not a real recorded date."><span>{{ i === 0 ? 'Est. Departure' : 'Est. Arrival' }}</span><strong class="arrival-time-value">{{ editorArrivalDates()[i] }}</strong></div>
         </div>
         <div class="timeline-card__company"><span>Company</span><strong>{{ stop.facility }}</strong></div>
         <p class="timeline-card__summary">{{ stop.summary }}</p>
