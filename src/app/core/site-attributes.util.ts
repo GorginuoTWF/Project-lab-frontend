@@ -122,6 +122,24 @@ export function requiresColdChainHandling(temperature: string | null | undefined
   return /cold|frozen|2\s*c\s*-\s*8\s*c|-\s*20\s*c/i.test(temperature ?? '');
 }
 
+// Блок 5: the lane-builder's CERTIFICATION field used to show a static
+// "GDP + IATA CEIV" placeholder on every checkpoint, unconditionally — no
+// code anywhere actually derived it from that checkpoint's own
+// temperature/mode, so it read as either a fixed example or (worse) a
+// real suggestion, with no way to tell which. This is a genuinely NEW,
+// intentionally narrow rule, not a relabeling of prior behavior: only the
+// one combination this app's own demo data already establishes a
+// convention for (a cold-chain-requiring stop, by transport mode) gets a
+// suggestion; everything else returns null rather than guessing. See
+// docs/RISK_MODEL.md for the full rule and why it stops here.
+export function deriveCertificationRequirement(temperature: string | null | undefined, mode: string | null | undefined): string | null {
+  if (!requiresColdChainHandling(temperature)) return null;
+  const normalizedMode = (mode ?? '').toLowerCase();
+  if (normalizedMode.includes('air') || normalizedMode.includes('charter')) return 'GDP + IATA CEIV Pharma';
+  if (normalizedMode.includes('ground') || normalizedMode.includes('reefer') || normalizedMode.includes('sea') || normalizedMode.includes('ship')) return 'GDP';
+  return null;
+}
+
 /**
  * Heuristic: does this lane's own text identify it as carrying a
  * controlled substance? There is no structured product attribute for this

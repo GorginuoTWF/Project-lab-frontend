@@ -3,6 +3,7 @@ import {
   STORAGE_TYPES,
   TRANSPORT_MODE_VOCABULARY,
   availableTransportModesForSegment,
+  deriveCertificationRequirement,
   deriveSiteCapabilityRiskFlags,
   isControlledSubstanceText,
   requiresColdChainHandling,
@@ -155,5 +156,23 @@ describe('deriveSiteCapabilityRiskFlags — the two required linkages', () => {
 
     const flags = deriveSiteCapabilityRiskFlags([stop], { requiresControlledSubstanceHandling: true });
     expect(flags.map((f) => f.kind).sort()).toEqual(['cold_chain', 'controlled_substance']);
+  });
+});
+
+describe('deriveCertificationRequirement', () => {
+  it('suggests GDP + IATA CEIV Pharma for a cold-chain stop on an Air Hub leg', () => {
+    expect(deriveCertificationRequirement('2C - 8C (Cold Chain)', 'Air Hub')).toBe('GDP + IATA CEIV Pharma');
+  });
+
+  it('suggests plain GDP for a cold-chain stop on a Ground/Reefer leg', () => {
+    expect(deriveCertificationRequirement('2C - 8C (Cold Chain)', 'Ground/Reefer')).toBe('GDP');
+  });
+
+  it('returns null (no suggestion) when the stop does not require cold-chain handling', () => {
+    expect(deriveCertificationRequirement('15C - 25C (Ambient)', 'Air Hub')).toBeNull();
+  });
+
+  it('returns null when the mode is not one this rule covers, even for a cold-chain stop', () => {
+    expect(deriveCertificationRequirement('2C - 8C (Cold Chain)', 'Final Mile Van')).toBeNull();
   });
 });

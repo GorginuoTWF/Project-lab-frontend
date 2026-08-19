@@ -263,6 +263,21 @@
   grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
   gap: 20px;
 }
+/* Блок 5: the map header chip used to be a bare "95%" with no label — the
+   only status-chip on the page without one, easy to mistake for a risk
+   level. Labeled the same way as the Score metric elsewhere on this page. */
+.map-card__score {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-card__score-label {
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-faint);
+}
+
 .map-card__legend {
   margin-top: 16px;
   display: grid;

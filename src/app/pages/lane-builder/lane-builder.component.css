@@ -362,6 +362,37 @@
   font-size: 0.76rem;
   line-height: 1.4;
 }
+.field-hint--unset {
+  color: var(--warn);
+}
+
+/* Блок 5: makes clear the CERTIFICATION placeholder is a computed
+   suggestion, not a filled-in value or a generic example — distinct from
+   the field's own label, with an explicit accept action. */
+.field__derived-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  font-size: 0.7rem;
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--accent);
+}
+.field__derived-accept {
+  border: 1px solid var(--border-strong);
+  background: var(--surface-sunken);
+  color: var(--text);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  font-size: 0.68rem;
+  cursor: pointer;
+}
+.field__derived-accept:hover {
+  border-color: var(--primary);
+  color: var(--primary-strong);
+}
 
 .builder-map-card {
   display: grid;
@@ -432,6 +463,22 @@
   margin-top: 16px;
   grid-column: 1 / -1;
 }
+/* Блок 5: warns BEFORE the Evaluate Compliance click, not just after — a
+   partial exclusion is a warn-tone advisory, all-excluded escalates to
+   danger since the run would evaluate literally nothing. */
+.compliance-exclusion-note {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.82rem;
+}
+.compliance-exclusion-note--all {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
 .compliance-status-readout {
   display: flex;
   align-items: center;

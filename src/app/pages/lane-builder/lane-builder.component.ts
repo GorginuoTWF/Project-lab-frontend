@@ -8,6 +8,7 @@ import { projectCoordinate } from '../../core/map-geometry.service';
 import { CreateLaneInput, LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { BuilderCheckpoint, BuilderMode, BuilderSegment, LaneMapPoint, LogisticsLocation, MapHub } from '../../core/models';
 import { estimateRouteFromLocations, formatEstimatedDistanceKm, formatEstimatedDurationHours, RouteEstimate } from '../../core/route-estimate.util';
+import { deriveCertificationRequirement } from '../../core/site-attributes.util';
 import {
   BackendCertificationType,
   BackendCompany,
@@ -88,6 +89,21 @@ export class LaneBuilderPageComponent {
   readonly builderProductId = signal<number | null>(null);
   readonly builderOriginCompanyId = signal<number | null>(null);
   readonly builderDestCompanyId = signal<number | null>(null);
+
+  // Блок 5: "Not linked — excluded from evaluation" was true on every
+  // individual company picker, but nothing ever added those exclusions up
+  // — a lane could have most of its stops excluded and Evaluate
+  // Compliance would still run silently, producing a result that only
+  // covers whichever stops happened to have a company. totalStopCount
+  // always includes origin + destination (+1 for the "no requirements"
+  // display was fine, but that's a display concern, not this count).
+  readonly totalStopCount = computed(() => 2 + this.builderCheckpoints().length);
+  readonly excludedStopCount = computed(() => {
+    const originExcluded = this.builderOriginCompanyId() === null ? 1 : 0;
+    const destExcluded = this.builderDestCompanyId() === null ? 1 : 0;
+    const checkpointsExcluded = this.builderCheckpoints().filter((cp) => cp.companyId === null).length;
+    return originExcluded + destExcluded + checkpointsExcluded;
+  });
 
   // The selected product, resolved from the fetched catalog — null both
   // before any product is picked and while the catalog is still loading;
@@ -374,6 +390,26 @@ export class LaneBuilderPageComponent {
   }
   updateCheckpointField(idx: number, field: 'temperature' | 'certification', value: string): void {
     this.builderCheckpoints.update((cps) => { const u = [...cps]; u[idx] = { ...u[idx], [field]: value }; return u; });
+  }
+
+  /**
+   * Блок 5: derived from THIS checkpoint's own temperature and the mode of
+   * the segment arriving at it (builderSegments()[idx], same index — a
+   * checkpoint at position i is rendered right after segment i in the
+   * template). null means "no rule applies", not "nothing required" —
+   * see deriveCertificationRequirement's own doc comment for why this
+   * intentionally doesn't cover every combination.
+   */
+  certificationSuggestionForCheckpoint(idx: number): string | null {
+    const checkpoint = this.builderCheckpoints()[idx];
+    const segment = this.builderSegments()[idx];
+    if (!checkpoint) return null;
+    return deriveCertificationRequirement(checkpoint.temperature, segment?.transportMode ?? '');
+  }
+
+  acceptCertificationSuggestion(idx: number): void {
+    const suggestion = this.certificationSuggestionForCheckpoint(idx);
+    if (suggestion) this.updateCheckpointField(idx, 'certification', suggestion);
   }
   updateCheckpointCompany(idx: number, companyId: number | null): void {
     this.builderCheckpoints.update((cps) => { const u = [...cps]; u[idx] = { ...u[idx], companyId }; return u; });

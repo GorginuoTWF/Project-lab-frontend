@@ -104,6 +104,7 @@
           (input)="setOriginQuery($any($event.target).value)"
           (focus)="openAutocomplete('origin')"
           (blur)="closeAutocompleteDelayed()"
+          autocomplete="off"
           placeholder="Search city or airport..." />
         <div *ngIf="autocompleteKey() === 'origin' && autocompleteSuggestions().length" class="autocomplete-dropdown">
           <button *ngFor="let loc of autocompleteSuggestions()" type="button" class="autocomplete-option" (mousedown)="selectOriginLoc(loc)">
@@ -118,7 +119,7 @@
       </div>
       <label class="field">
         <span>Origin Site / Facility</span>
-        <input type="text" [ngModel]="store.routeConfig().originSite" (ngModelChange)="store.updateRouteConfig({ originSite: $event })" placeholder="Pharma Hub Brussels" />
+        <input type="text" [ngModel]="store.routeConfig().originSite" (ngModelChange)="store.updateRouteConfig({ originSite: $event })" autocomplete="off" placeholder="Pharma Hub Brussels" />
       </label>
       <div class="field autocomplete-field">
         <span class="field__label">Destination Location <span class="field-required">*</span></span>
@@ -127,6 +128,7 @@
           (input)="setDestQuery($any($event.target).value)"
           (focus)="openAutocomplete('dest')"
           (blur)="closeAutocompleteDelayed()"
+          autocomplete="off"
           placeholder="Search city or airport..." />
         <div *ngIf="autocompleteKey() === 'dest' && autocompleteSuggestions().length" class="autocomplete-dropdown">
           <button *ngFor="let loc of autocompleteSuggestions()" type="button" class="autocomplete-option" (mousedown)="selectDestLoc(loc)">
@@ -141,7 +143,7 @@
       </div>
       <label class="field">
         <span>Destination Site / Facility</span>
-        <input type="text" [ngModel]="store.routeConfig().destinationSite" (ngModelChange)="store.updateRouteConfig({ destinationSite: $event })" placeholder="LAX Distribution Center" />
+        <input type="text" [ngModel]="store.routeConfig().destinationSite" (ngModelChange)="store.updateRouteConfig({ destinationSite: $event })" autocomplete="off" placeholder="LAX Distribution Center" />
       </label>
       <label class="field">
         <span>Temperature Control</span>
@@ -179,7 +181,7 @@
     <div class="form-grid">
       <label class="field">
         <span>Lane Label <span class="field-required">*</span></span>
-        <input type="text" [(ngModel)]="laneDraft.label" placeholder="Lane 7" />
+        <input type="text" [(ngModel)]="laneDraft.label" autocomplete="off" placeholder="Lane 7" />
       </label>
       <label class="field">
         <span>Product <span class="field-required">*</span></span>
@@ -245,12 +247,14 @@
               </select>
             </label>
             <label class="field">
-              <span>Expected Lead Time</span>
-              <input type="text" [value]="seg.leadTime" (input)="updateSegmentField(i, 'leadTime', $any($event.target).value)" placeholder="e.g. 8-10 Hours" />
+              <span>Expected Lead Time <span class="field-required">*</span></span>
+              <input type="text" [value]="seg.leadTime" (input)="updateSegmentField(i, 'leadTime', $any($event.target).value)" autocomplete="off" placeholder="e.g. 8-10 Hours" />
+              <span *ngIf="!seg.leadTime" class="field-hint field-hint--unset">Not set — this leg's lead time will show as unknown, not a placeholder value.</span>
             </label>
             <label class="field">
-              <span>Expected Duration (Hours)</span>
+              <span>Expected Duration (Hours) <span class="field-required">*</span></span>
               <input type="number" step="0.5" min="0" [value]="seg.durationHrs" (input)="updateSegmentField(i, 'durationHrs', $any($event.target).value)" placeholder="e.g. 10" />
+              <span *ngIf="!seg.durationHrs" class="field-hint field-hint--unset">Not set — arrival dates and the whole-route estimate can't be computed past this leg.</span>
             </label>
           </div>
         </div>
@@ -269,6 +273,7 @@
                 (input)="setCheckpointQuery(i, $any($event.target).value)"
                 (focus)="openAutocomplete('cp-' + i)"
                 (blur)="closeAutocompleteDelayed()"
+                autocomplete="off"
                 placeholder="Search checkpoint city or airport..." />
               <div *ngIf="autocompleteKey() === ('cp-' + i) && autocompleteSuggestions().length" class="autocomplete-dropdown">
                 <button *ngFor="let loc of autocompleteSuggestions()" type="button" class="autocomplete-option" (mousedown)="selectCheckpointLoc(i, loc)">
@@ -288,8 +293,15 @@
               </select>
             </label>
             <label class="field">
-              <span>Certification</span>
-              <input type="text" [value]="builderCheckpoints()[i].certification" (input)="updateCheckpointField(i, 'certification', $any($event.target).value)" placeholder="GDP + IATA CEIV" />
+              <span>
+                Certification
+                <span
+                  *ngIf="certificationSuggestionForCheckpoint(i) as suggestion"
+                  class="field__derived-badge"
+                  [title]="'Derived requirement: cold-chain temperature + this leg\'s transport mode suggests ' + suggestion + '. This is a suggestion, not an enforced rule — accept it or type your own.'"
+                >Derived requirement — {{ suggestion }} <button type="button" class="field__derived-accept" (click)="acceptCertificationSuggestion(i)">Use this</button></span>
+              </span>
+              <input type="text" [value]="builderCheckpoints()[i].certification" (input)="updateCheckpointField(i, 'certification', $any($event.target).value)" autocomplete="off" placeholder="e.g. GDP + IATA CEIV" />
             </label>
             <label class="field">
               <span>Compliance Company</span>
@@ -468,6 +480,9 @@
     -->
     <div class="field compliance-status-field">
       <span class="field__label">Compliance Status</span>
+      <p *ngIf="excludedStopCount() > 0" class="compliance-exclusion-note" [class.compliance-exclusion-note--all]="excludedStopCount() === totalStopCount()">
+        {{ excludedStopCount() }} of {{ totalStopCount() }} stops excluded from evaluation (no company linked) — evaluating now will only cover the rest.
+      </p>
       <div class="compliance-status-readout" *ngIf="!complianceAssessment()">
         <span class="status-chip status-chip--unknown">? Not assessed</span>
         <span class="compliance-status-readout__hint">Send the lane for compliance evaluation to compute this from real certificate records.</span>

@@ -137,7 +137,13 @@
   <article class="panel-card map-card">
     <div class="panel-card__header">
       <div><p class="panel-card__eyebrow">Supply Chain Map</p><h2>{{ store.activeLane().title }}</h2></div>
-      <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'">{{ store.activeLane().score }}</span>
+      <span
+        class="map-card__score"
+        title="Route Score: a demo-authored per-lane rating (not the Operational risk or Compliance risk shown elsewhere on this page — those are separately computed and never blended with this number)."
+      >
+        <span class="map-card__score-label">Score</span>
+        <span class="status-chip" [class.status-chip--warning]="store.activeLane().tone === 'warning'">{{ store.activeLane().score }}</span>
+      </span>
     </div>
     <app-supply-chain-map [points]="store.routeMapPoints()" [segments]="store.routeMapSegments()" [fitTrigger]="store.activeLaneId()" (markerClick)="store.selectStop($event)" />
     <p *ngIf="hasImplausibleLeg()" class="map-card__implausible-note" role="alert">
