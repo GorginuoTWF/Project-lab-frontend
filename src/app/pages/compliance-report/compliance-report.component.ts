@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import {
+  AssessmentDiff,
   COMPLIANCE_STATUS_ICON,
   COMPLIANCE_STATUS_LABEL,
   ComplianceAssessment,
@@ -137,6 +138,13 @@ export class ComplianceReportPageComponent {
   readonly snapshotError = signal('');
   readonly savingSnapshot = signal(false);
   readonly saveSnapshotError = signal('');
+
+  // Блок 2 (round 3): "what changed since the previous assessment" —
+  // computed against whichever snapshot in laneAssessments() was taken
+  // right before the one currently being compared.
+  readonly assessmentDiff = signal<AssessmentDiff | null>(null);
+  readonly diffLoading = signal(false);
+  readonly diffError = signal('');
 
   // ── CSV export (Этап 5) ──────────────────────────────────────────────
   readonly exportingCSV = signal(false);
@@ -302,8 +310,18 @@ export class ComplianceReportPageComponent {
     this.savingSnapshot.set(true);
     this.saveSnapshotError.set('');
     try {
-      await this.complianceRisk.createLaneAssessment(laneId);
+      // Блок 2 item 3/7: "two assessments in a row create two history
+      // entries, and a comparison opens" — the list BEFORE this save is
+      // exactly the set of candidates the new snapshot can be diffed
+      // against, so capture it first.
+      const previousMostRecent = this.laneAssessments()[0] ?? null;
+      const created = await this.complianceRisk.createLaneAssessment(laneId);
       await this.loadLaneAssessments(laneId);
+      if (previousMostRecent) {
+        await this.loadDiff(created.id, previousMostRecent.id);
+      } else {
+        this.assessmentDiff.set(null);
+      }
     } catch {
       this.saveSnapshotError.set('Could not save a snapshot — is the backend running?');
     } finally {
@@ -314,11 +332,16 @@ export class ComplianceReportPageComponent {
   async viewSnapshot(id: number): Promise<void> {
     this.snapshotLoading.set(true);
     this.snapshotError.set('');
+    this.assessmentDiff.set(null);
     try {
       const detail = await this.complianceRisk.getAssessment(id);
       this.viewingSnapshot.set(detail);
       this.historyPanelOpen.set(false);
       this.closeDetail();
+      const list = this.laneAssessments();
+      const idx = list.findIndex((s) => s.id === id);
+      const previous = idx >= 0 ? list[idx + 1] : undefined; // list is newest-first, so idx+1 is the one taken just before this
+      if (previous) await this.loadDiff(id, previous.id);
     } catch {
       this.snapshotError.set('Could not load this snapshot.');
     } finally {
@@ -326,8 +349,27 @@ export class ComplianceReportPageComponent {
     }
   }
 
+  private async loadDiff(id: number, against: number): Promise<void> {
+    this.diffLoading.set(true);
+    this.diffError.set('');
+    try {
+      const diff = await this.complianceRisk.getAssessmentDiff(id, against);
+      this.assessmentDiff.set(diff);
+    } catch {
+      this.diffError.set('Could not load the comparison.');
+    } finally {
+      this.diffLoading.set(false);
+    }
+  }
+
+  closeDiff(): void {
+    this.assessmentDiff.set(null);
+    this.diffError.set('');
+  }
+
   backToLiveView(): void {
     this.viewingSnapshot.set(null);
+    this.assessmentDiff.set(null);
   }
 
   // Exports whichever view is currently showing — the live report, or the

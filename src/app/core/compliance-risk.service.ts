@@ -166,6 +166,15 @@ export interface LaneAssessmentSummary {
   requested_by: number | null;
   created_at: string;
   overall_status: string;
+  // Blok 2 (round 3): which version of the scoring rules this snapshot was
+  // computed under, and what fraction of its cells resolved to something
+  // other than 'unknown'. Existing pre-round-3 rows read back as
+  // rules_version: 'unversioned' — an honest placeholder, not a
+  // retroactively recomputed value (see the backend's own migration
+  // comment). No numeric "score" field: nothing on the backend computes
+  // one — see docs/RISK_MODEL.md's own note on this.
+  rules_version: string;
+  coverage: number;
 }
 
 // GET /api/assessments/{id} — the summary fields plus the full frozen
@@ -174,6 +183,38 @@ export interface LaneAssessmentSummary {
 // updated afterward).
 export interface LaneAssessmentDetail extends LaneAssessmentSummary {
   payload: ComplianceAssessment;
+}
+
+// GET /api/assessments/{id}/diff?against={otherId} (Blok 2, round 3) — see
+// assessment_diff.go for the exact comparison rules.
+export interface AssessmentDiffCellSnapshot {
+  company_id: number;
+  company_name: string;
+  status: ComplianceStatus;
+  expires_at: string | null;
+  document_sha256: string | null;
+}
+
+export interface AssessmentDiffEntry {
+  scope: 'stop' | 'leg';
+  stop_sequence: number | null;
+  leg_sequence: number | null;
+  certification_type_id: number;
+  certification_code: string;
+  changed: Array<'status' | 'expires_at' | 'document_sha256' | 'company' | 'presence'>;
+  before: AssessmentDiffCellSnapshot | null;
+  after: AssessmentDiffCellSnapshot | null;
+}
+
+export interface AssessmentDiff {
+  from_assessment_id: number;
+  to_assessment_id: number;
+  from_created_at: string;
+  to_created_at: string;
+  from_rules_version: string;
+  to_rules_version: string;
+  rules_version_mismatch: boolean;
+  entries: AssessmentDiffEntry[];
 }
 
 // GET /api/company-certifications/{id}/document/integrity (Этап 3).
@@ -347,6 +388,15 @@ export class ComplianceRiskService {
 
   getAssessment(id: number): Promise<LaneAssessmentDetail> {
     return firstValueFrom(this.http.get<LaneAssessmentDetail>(`${environment.apiUrl}/api/assessments/${id}`));
+  }
+
+  // Blok 2 (round 3): "what changed since the previous assessment" — id and
+  // against may be given in either chronological order, the backend always
+  // returns from/to ordered oldest-to-newest.
+  getAssessmentDiff(id: number, against: number): Promise<AssessmentDiff> {
+    return firstValueFrom(
+      this.http.get<AssessmentDiff>(`${environment.apiUrl}/api/assessments/${id}/diff?against=${against}`),
+    );
   }
 
   // Portfolio-wide, not lane-scoped — see ExpiringCertification's doc comment.

@@ -75,6 +75,7 @@
     >
       <span class="status-chip status-chip--sm" [class]="'status-chip--' + entry.overall_status">{{ entry.overall_status }}</span>
       <span>{{ entry.created_at }}</span>
+      <span class="snapshot-history-row__meta" [title]="'Rules version: ' + entry.rules_version">{{ entry.coverage * 100 | number: '1.0-0' }}% coverage</span>
     </button>
     <p *ngIf="snapshotError()" class="report-error">{{ snapshotError() }}</p>
   </div>
@@ -87,6 +88,38 @@
     <button type="button" class="button button--ghost button--sm" (click)="backToLiveView()">← Back to live view</button>
   </div>
   <p *ngIf="viewingSnapshot() && exportError()" class="report-error">{{ exportError() }}</p>
+
+  <!-- Блок 2 (round 3): "what changed since the previous assessment" —
+       shown right after saving a new snapshot (against the one just
+       before it) and when opening any historical snapshot that has an
+       earlier one to compare against. -->
+  <p *ngIf="diffLoading()" class="empty-state-text">Loading comparison…</p>
+  <p *ngIf="diffError()" class="report-error">{{ diffError() }}</p>
+  <div class="assessment-diff" *ngIf="assessmentDiff() as diff">
+    <div class="assessment-diff__header">
+      <p class="assessment-diff__title">What changed since the previous assessment</p>
+      <button type="button" class="button button--ghost button--sm" (click)="closeDiff()">Close comparison</button>
+    </div>
+    <p class="assessment-diff__meta">
+      #{{ diff.from_assessment_id }} ({{ diff.from_created_at }}) → #{{ diff.to_assessment_id }} ({{ diff.to_created_at }})
+    </p>
+    <p *ngIf="diff.rules_version_mismatch" class="assessment-diff__warning">
+      ⚠ These two snapshots were computed under different rules versions ({{ diff.from_rules_version }} → {{ diff.to_rules_version }}) — only partially comparable.
+    </p>
+    <p *ngIf="diff.entries.length === 0" class="empty-state-text">No changes between these two snapshots.</p>
+    <ul *ngIf="diff.entries.length" class="assessment-diff__list">
+      <li *ngFor="let entry of diff.entries">
+        <span class="assessment-diff__scope">{{ entry.scope === 'stop' ? ('Stop #' + entry.stop_sequence) : ('Leg #' + entry.leg_sequence) }}</span>
+        <span class="status-chip status-chip--sm">{{ entry.certification_code }}</span>
+        <span class="assessment-diff__changed">changed: {{ entry.changed.join(', ') }}</span>
+        <span *ngIf="entry.before" class="assessment-diff__value">{{ entry.before.status }}<ng-container *ngIf="entry.before.expires_at"> (exp {{ entry.before.expires_at }})</ng-container></span>
+        <span *ngIf="!entry.before" class="assessment-diff__value assessment-diff__value--absent">not present</span>
+        <span aria-hidden="true">→</span>
+        <span *ngIf="entry.after" class="assessment-diff__value">{{ entry.after.status }}<ng-container *ngIf="entry.after.expires_at"> (exp {{ entry.after.expires_at }})</ng-container></span>
+        <span *ngIf="!entry.after" class="assessment-diff__value assessment-diff__value--absent">not present</span>
+      </li>
+    </ul>
+  </div>
 
   <p *ngIf="reportLoading()" class="empty-state-text">Loading compliance report…</p>
   <p *ngIf="reportError()" class="report-error">{{ reportError() }}</p>

@@ -347,6 +347,72 @@
 .snapshot-history-row:hover {
   color: var(--text);
 }
+.snapshot-history-row__meta {
+  margin-left: auto;
+  font-size: 0.76rem;
+  color: var(--text-faint);
+}
+
+/* ── Assessment diff (Блок 2, round 3) ───────────────────────────────── */
+
+.assessment-diff {
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+.assessment-diff__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.assessment-diff__title {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.assessment-diff__meta {
+  margin: 4px 0 8px;
+  font-size: 0.76rem;
+  color: var(--text-faint);
+}
+.assessment-diff__warning {
+  margin: 0 0 8px;
+  font-size: 0.82rem;
+  color: var(--warn, var(--text-muted));
+}
+.assessment-diff__list {
+  margin: 0;
+  padding-left: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.82rem;
+}
+.assessment-diff__list li {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.assessment-diff__scope {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.assessment-diff__changed {
+  color: var(--text-faint);
+  font-size: 0.76rem;
+}
+.assessment-diff__value {
+  font-family: var(--font-mono);
+}
+.assessment-diff__value--absent {
+  color: var(--text-faint);
+  font-style: italic;
+}
 
 /* ── Document integrity (Этап 3) ─────────────────────────────────────── */
 
