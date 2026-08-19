@@ -583,8 +583,32 @@ export class LaneBuilderPageComponent {
    * calls so re-evaluating after a tweak updates the same backend lane
    * instead of creating another one.
    */
+  // Блок 2 (round 2), closed out during Блок 5's acceptance self-check: the
+  // conflict banners were visible in the UI but nothing actually stopped
+  // Evaluate Compliance / Create Lane from running while one was still
+  // unresolved — "saving an incompatible combination must not pass
+  // silently" meant the ACTION, not just the display. Checks all three
+  // site slots the same way the banners themselves do.
+  private unresolvedCapabilityConflictSiteLabel(): string | null {
+    if (this.originSiteCapabilityConflict().conflict && !this.originAcceptedException()) return this.getOriginLabel();
+    if (this.destSiteCapabilityConflict().conflict && !this.destAcceptedException()) return this.getDestLabel();
+    const checkpoints = this.builderCheckpoints();
+    for (let i = 0; i < checkpoints.length; i++) {
+      if (this.checkpointCapabilityConflict(i).conflict && !this.checkpointAcceptedException(i)) {
+        return checkpoints[i].location?.city ?? checkpoints[i].query ?? `Checkpoint ${i + 1}`;
+      }
+    }
+    return null;
+  }
+
   async evaluateCompliance(): Promise<void> {
     this.complianceEvaluationError.set('');
+
+    const conflictSite = this.unresolvedCapabilityConflictSiteLabel();
+    if (conflictSite) {
+      this.complianceEvaluationError.set(`Resolve or accept the site-capability conflict at ${conflictSite} before evaluating compliance.`);
+      return;
+    }
 
     const stops = this.collectComplianceStops();
     if (this.builderProductId() === null) {
