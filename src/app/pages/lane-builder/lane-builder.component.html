@@ -158,16 +158,6 @@
         </select>
       </label>
     </div>
-    <div class="departure-row">
-      <label class="field">
-        <span>Departure Date</span>
-        <input type="date" [ngModel]="builderDepartureDate()" (ngModelChange)="builderDepartureDate.set($event)" [attr.min]="departureMinDate()" />
-      </label>
-      <div *ngIf="builderDepartureDisplay()" class="departure-display">
-        <span class="departure-display__label">Departs</span>
-        <strong>{{ builderDepartureDisplay() }}</strong>
-      </div>
-    </div>
   </section>
 
   <section class="builder-card">
@@ -208,7 +198,6 @@
         <div class="route-builder__node-body">
           <strong>{{ getOriginLabel() || 'Origin' }}</strong>
           <span>{{ store.routeConfig().originSite || 'Manufacturer / Origin Site' }}</span>
-          <span *ngIf="builderDepartureDisplay()" class="route-time-tag route-time-tag--depart">⬆ Departs {{ builderDepartureDisplay() }}</span>
           <label class="field field--compact">
             <span>Compliance Company</span>
             <select [ngModel]="builderOriginCompanyId()" (ngModelChange)="updateOriginCompany($event)">
@@ -258,9 +247,9 @@
             </label>
           </div>
         </div>
-        <div *ngIf="builderArrivalDates()[i]" class="route-arrival-tag">
+        <div *ngIf="builderArrivalDates()[i]" class="route-arrival-tag" title="Estimated from now plus the cumulative lead time of every leg up to here — not a real recorded date. The backend computes its own authoritative version of this the same way when you Evaluate Compliance.">
           <span class="route-arrival-tag__icon">⬇</span>
-          <span class="route-arrival-tag__label">Arrives</span>
+          <span class="route-arrival-tag__label">Est. Arrival</span>
           <strong class="route-arrival-tag__time">{{ builderArrivalDates()[i] }}</strong>
         </div>
 

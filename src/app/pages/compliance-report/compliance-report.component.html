@@ -169,7 +169,7 @@
                 <div class="compliance-matrix__meta">
                   <span *ngIf="cell.expires_at">expires {{ cell.expires_at }}</span>
                   <span *ngIf="cell.evidence_source">{{ cell.evidence_source }}</span>
-                  <span>assessed against {{ cell.assessed_against }}<ng-container *ngIf="cell.approximate"> (approximate — departure date used, no arrival date on file)</ng-container></span>
+                  <span>assessed against {{ cell.assessed_against }}<ng-container *ngIf="cell.approximate"> (could not be computed — a lead time is missing earlier in this route)</ng-container></span>
                 </div>
               </button>
             </td>
@@ -202,7 +202,7 @@
               <td class="compliance-matrix__stop">#{{ row.leg.from_stop_sequence }} → #{{ row.leg.to_stop_sequence }}</td>
               <td class="compliance-matrix__company">{{ row.leg.carrier_company_name || 'Not assigned' }}</td>
               <td>{{ row.leg.transport_mode || '—' }}</td>
-              <td>{{ row.leg.expected_duration_hours }}h</td>
+              <td>{{ row.leg.expected_duration_hours !== null ? row.leg.expected_duration_hours + 'h' : 'Not set' }}</td>
               <td *ngFor="let column of legColumns()">
                 <ng-container *ngIf="legCellFor(row, column) as cell; else legCellNotApplicable">
                   <button type="button" class="matrix-cell-trigger" (click)="selectLegCell(cell)">
@@ -211,7 +211,7 @@
                     </div>
                     <div class="compliance-matrix__meta">
                       <span *ngIf="cell.expires_at">expires {{ cell.expires_at }}</span>
-                      <span>assessed against {{ cell.assessed_against }}<ng-container *ngIf="cell.approximate"> (approximate)</ng-container></span>
+                      <span>assessed against {{ cell.assessed_against }}<ng-container *ngIf="cell.approximate"> (ETA could not be computed)</ng-container></span>
                     </div>
                   </button>
                 </ng-container>
@@ -324,7 +324,7 @@
           <dt>Assessed against</dt>
           <dd>
             {{ cell.assessed_against }}
-            <ng-container *ngIf="cell.approximate"> (approximate — departure date used, no arrival date on file)</ng-container>
+            <ng-container *ngIf="cell.approximate"> (could not be computed — a lead time is missing earlier in this route)</ng-container>
           </dd>
         </div>
         <div *ngIf="cell.document_sha256" class="detail-fields__checksum">
@@ -518,7 +518,7 @@
           <dt>Assessed against</dt>
           <dd>
             {{ cell.assessed_against }}
-            <ng-container *ngIf="cell.approximate"> (approximate — departure date used, no arrival date on file)</ng-container>
+            <ng-container *ngIf="cell.approximate"> (could not be computed — a lead time is missing earlier in this route)</ng-container>
           </dd>
         </div>
         <div *ngIf="cell.document_sha256" class="detail-fields__checksum">

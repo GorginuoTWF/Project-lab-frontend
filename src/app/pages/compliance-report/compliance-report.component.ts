@@ -59,18 +59,26 @@ const STATUS_ICON = COMPLIANCE_STATUS_ICON;
 // change needed, and every user gets their own copy of the walkthrough
 // instead of only being able to look at compliance-demo's.
 //
-// Dates are the exact ones the seed migrations used, not "today plus N
-// days": the compliance engine assesses against these fixed dates, and
-// reusing the same ones guarantees the same five statuses regardless of
-// when this button is actually clicked.
+// Блок 1 (round 2): this used to send the exact fixed calendar dates the
+// seed migrations' certificates were authored against (not "today plus N
+// days"), specifically so the demo showed the same five statuses no
+// matter when the button was clicked. The compliance engine no longer
+// accepts an arrival date at all — every date is computed server-side
+// from "now" plus cumulative leg duration (see docs/COMPLIANCE_RISK.md
+// in the backend repo) — so that determinism guarantee is gone: this walk-
+// through's exact status mix will drift as real time passes the seed
+// certificates' fixed expires_at dates. Kept anyway (still a working,
+// illustrative example lane) rather than removed, since nothing else in
+// this task asked for it to go away — DAY_OFFSETS below are the same
+// gaps the original absolute dates had (Sep 3/10/15/20/25 2026), just
+// anchored to "now" instead of to those fixed dates.
 const DEMO_PRODUCT_NAME = 'Cold-chain vaccine batch (demo)';
-const DEMO_DEPARTURE_DATE = '2026-09-01';
-const DEMO_STOPS: ReadonlyArray<{ companyName: string; expectedArrival: string }> = [
-  { companyName: 'Alpha Pharma Manufacturing', expectedArrival: '2026-09-03' },
-  { companyName: 'Beta Cold Warehouse', expectedArrival: '2026-09-10' },
-  { companyName: 'Gamma Freight Carrier', expectedArrival: '2026-09-15' },
-  { companyName: 'Delta Regional Distributor', expectedArrival: '2026-09-20' },
-  { companyName: 'Epsilon Cross-Dock Hub', expectedArrival: '2026-09-25' },
+const DEMO_STOPS: ReadonlyArray<{ companyName: string; dayOffsetFromPrevious: number }> = [
+  { companyName: 'Alpha Pharma Manufacturing', dayOffsetFromPrevious: 0 },
+  { companyName: 'Beta Cold Warehouse', dayOffsetFromPrevious: 7 },
+  { companyName: 'Gamma Freight Carrier', dayOffsetFromPrevious: 5 },
+  { companyName: 'Delta Regional Distributor', dayOffsetFromPrevious: 5 },
+  { companyName: 'Epsilon Cross-Dock Hub', dayOffsetFromPrevious: 5 },
 ];
 
 /**
@@ -368,13 +376,32 @@ export class ComplianceReportPageComponent {
         return;
       }
 
-      const lane = await this.complianceRisk.createLane({ productId: product.id, plannedDepartureDate: DEMO_DEPARTURE_DATE });
+      const lane = await this.complianceRisk.createLane({ productId: product.id });
 
+      // Блок 1 (round 2): stops carry no date of their own anymore — the
+      // day gaps between them become leg durations instead, so the engine
+      // can compute each stop's ETA itself (origin = now, then + each
+      // leg's duration in sequence).
       let sequence = 1;
+      let legSequence = 1;
+      let previousSequence: number | null = null;
       for (const stop of DEMO_STOPS) {
         const company = companies.find((c) => c.name === stop.companyName);
         if (!company) continue; // seed data incomplete — skip rather than fail the whole walkthrough
-        await this.complianceRisk.createLaneStop(lane.id, { sequence: sequence++, companyId: company.id, expectedArrival: stop.expectedArrival });
+        const thisSequence = sequence++;
+        await this.complianceRisk.createLaneStop(lane.id, { sequence: thisSequence, companyId: company.id, expectedArrival: null });
+        if (previousSequence !== null) {
+          await this.complianceRisk.createLaneLeg(lane.id, {
+            sequence: legSequence++,
+            fromStopSequence: previousSequence,
+            toStopSequence: thisSequence,
+            carrierCompanyId: null,
+            transportMode: 'Air Hub',
+            expectedDurationHours: stop.dayOffsetFromPrevious * 24,
+            expectedArrival: null,
+          });
+        }
+        previousSequence = thisSequence;
       }
 
       void this.router.navigate(['compliance-report', lane.id]);

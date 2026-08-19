@@ -59,6 +59,11 @@ export interface ComplianceCell {
 // requirements (e.g. no leg-scoped requirement matches its transport
 // mode) and still needs to show up between its two stops with its
 // carrier and mode.
+// expected_duration_hours is nullable (Блок 1, round 2) — "not set" is
+// distinguishable from an explicit 0 hours; a null here means every stop
+// after this leg couldn't get a computed ETA either. This wire shape
+// (risk_assessment.go's riskAssessmentLeg) no longer carries
+// expected_arrival at all — the backend computes it, it doesn't store it.
 export interface ComplianceLeg {
   sequence: number;
   from_stop_sequence: number;
@@ -66,8 +71,7 @@ export interface ComplianceLeg {
   carrier_company_id: number | null;
   carrier_company_name: string | null;
   transport_mode: string;
-  expected_duration_hours: number;
-  expected_arrival: string | null;
+  expected_duration_hours: number | null;
 }
 
 // Mirrors ComplianceCell for a (leg x requirement) pair.
@@ -250,11 +254,15 @@ export interface BackendCompanyCertification {
   verified_at: string | null;
 }
 
+// planned_departure_date is nullable (Блок 1, round 2: the UI no longer
+// collects a departure date — the compliance engine computes its own
+// assessment anchor server-side). Kept on the wire rather than dropped;
+// simply never populated by this app going forward.
 export interface BackendLane {
   id: number;
   owner_id: number;
   product_id: number | null;
-  planned_departure_date: string;
+  planned_departure_date: string | null;
 }
 
 export interface BackendLaneStop {
@@ -276,7 +284,12 @@ export interface BackendLaneLeg {
   to_stop_sequence: number;
   carrier_company_id: number | null;
   transport_mode: string;
-  expected_duration_hours: number;
+  // Nullable (Блок 1, round 2 — migrations/0023_nullable_dates_and_
+  // duration.sql): "not set" must be distinguishable from an explicit 0
+  // hours, since a leg with no lead time entered makes every stop after
+  // it unable to get a computed ETA (see compliance/engine.go's
+  // computeStopETAs in the backend repo).
+  expected_duration_hours: number | null;
   expected_arrival: string | null;
 }
 
@@ -352,20 +365,20 @@ export class ComplianceRiskService {
   // tweaks something and re-evaluates) reuse that same lane id and replace
   // its stops, rather than spawning a new backend lane every time.
 
-  createLane(input: { productId: number | null; plannedDepartureDate: string }): Promise<BackendLane> {
+  // plannedDepartureDate is no longer collected by the UI (Блок 1, round
+  // 2) — omitted here rather than sent as an empty/placeholder value.
+  createLane(input: { productId: number | null }): Promise<BackendLane> {
     return firstValueFrom(
       this.http.post<BackendLane>(`${environment.apiUrl}/api/lanes`, {
         product_id: input.productId,
-        planned_departure_date: input.plannedDepartureDate,
       }),
     );
   }
 
-  updateLane(laneId: number, input: { productId: number | null; plannedDepartureDate: string }): Promise<BackendLane> {
+  updateLane(laneId: number, input: { productId: number | null }): Promise<BackendLane> {
     return firstValueFrom(
       this.http.put<BackendLane>(`${environment.apiUrl}/api/lanes/${laneId}`, {
         product_id: input.productId,
-        planned_departure_date: input.plannedDepartureDate,
       }),
     );
   }
@@ -404,7 +417,7 @@ export class ComplianceRiskService {
       toStopSequence: number;
       carrierCompanyId: number | null;
       transportMode: string;
-      expectedDurationHours: number;
+      expectedDurationHours: number | null;
       expectedArrival: string | null;
     },
   ): Promise<BackendLaneLeg> {

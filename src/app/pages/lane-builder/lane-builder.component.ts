@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { GeoLookupService } from '../../core/geo-lookup.service';
-import { computeComplianceStopSequences, createLaneDraft, formatDateLabel, parseDurationHrs } from '../../core/lane-format.util';
+import { computeComplianceStopSequences, createLaneDraft, parseDurationHrs } from '../../core/lane-format.util';
 import { projectCoordinate } from '../../core/map-geometry.service';
 import { CreateLaneInput, LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { BuilderCheckpoint, BuilderMode, BuilderSegment, LaneMapPoint, LogisticsLocation, MapHub } from '../../core/models';
@@ -71,7 +71,6 @@ export class LaneBuilderPageComponent {
     { id: 1, carrierCompanyId: null, transportMode: 'Air Hub', leadTime: '', riskScore: 3, durationHrs: '' },
   ]);
   readonly autocompleteKey = signal<AutocompleteTarget | null>(null);
-  readonly builderDepartureDate = signal('');
 
   // ── Compliance inputs (Stage 3): the data the backend engine actually
   // needs — a product (determines required certifications), and for every
@@ -180,32 +179,26 @@ export class LaneBuilderPageComponent {
     void this.complianceRisk.listCompanies().then((c) => this.complianceCompanies.set(c)).catch(() => {});
   }
 
-  readonly departureMinDate = computed(() => new Date().toISOString().slice(0, 10));
-  // Departure TIME (as opposed to date) was removed (feature/carrier-
-  // compliance, Stage 1): certificate validity is checked by date, not
-  // time of day, so a time-of-day input answered a question nothing
-  // downstream ever asked.
-  readonly builderDepartureDisplay = computed(() => {
-    const d = this.builderDepartureDate();
-    return d ? formatDateLabel(d) : '';
-  });
-
   /**
-   * Arrival date at each slot after origin (checkpoint 0, checkpoint 1,
-   * ..., destination), computed as the departure date plus the cumulative
-   * expected duration of every leg up to and including that slot
-   * (feature/carrier-compliance, Stage 5) — replaces manually typing an
-   * arrival date per checkpoint. builderSegments()[i] is the leg between
-   * slot i and slot i+1 (slot 0 = origin, slots 1..checkpoints.length =
-   * checkpoints, the last slot = destination), so
-   * builderArrivalDates()[i] is the arrival date at slot i+1. A duration
-   * that hasn't been filled in (or is 0) breaks the chain from that point
-   * on — there's nothing sound to compute past a leg with an unknown
-   * length, so every slot after it reads as not-yet-computed too.
+   * Preview-only arrival estimate at each slot after origin (checkpoint 0,
+   * checkpoint 1, ..., destination), computed as "now" plus the
+   * cumulative expected duration of every leg up to and including that
+   * slot (feature/carrier-compliance, Stage 5; anchor changed from a
+   * user-typed departure date to "now" in Блок 1, round 2 — the backend
+   * computes its own authoritative version of this at evaluation time
+   * from the SAME leg durations, see compliance/engine.go's
+   * computeStopETAs in the backend repo; this client-side copy exists
+   * purely so the builder can show a live preview before the user clicks
+   * Evaluate Compliance). builderSegments()[i] is the leg between slot i
+   * and slot i+1 (slot 0 = origin, slots 1..checkpoints.length =
+   * checkpoints, the last slot = destination), so builderArrivalDates()[i]
+   * is the estimated arrival at slot i+1. A duration that hasn't been
+   * filled in (or is 0) breaks the chain from that point on — there's
+   * nothing sound to compute past a leg with an unknown length, so every
+   * slot after it reads as not-yet-computed too.
    */
   readonly builderArrivalDates = computed<string[]>(() => {
-    const d = this.builderDepartureDate();
-    if (!d) return this.builderSegments().map(() => '');
+    const now = new Date().toISOString().slice(0, 10);
     let cumulativeHours = 0;
     let broken = false;
     return this.builderSegments().map((seg) => {
@@ -216,7 +209,7 @@ export class LaneBuilderPageComponent {
         return '';
       }
       cumulativeHours += hrs;
-      const date = new Date(`${d}T00:00:00`);
+      const date = new Date(`${now}T00:00:00`);
       date.setDate(date.getDate() + Math.ceil(cumulativeHours / 24));
       return date.toISOString().slice(0, 10);
     });
@@ -453,15 +446,17 @@ export class LaneBuilderPageComponent {
 
     this.isEvaluatingCompliance.set(true);
     try {
-      const departureDate = this.builderDepartureDate() || new Date().toISOString().slice(0, 10);
+      // Блок 1 (round 2): no departure date is collected or sent anymore —
+      // the compliance engine computes its own assessment anchor
+      // server-side (time.Now() when this evaluation runs).
       let laneId = this.builderComplianceLaneId();
 
       if (laneId === null) {
-        const lane = await this.complianceRisk.createLane({ productId: this.builderProductId(), plannedDepartureDate: departureDate });
+        const lane = await this.complianceRisk.createLane({ productId: this.builderProductId() });
         laneId = lane.id;
         this.builderComplianceLaneId.set(laneId);
       } else {
-        await this.complianceRisk.updateLane(laneId, { productId: this.builderProductId(), plannedDepartureDate: departureDate });
+        await this.complianceRisk.updateLane(laneId, { productId: this.builderProductId() });
         const existingStops = await this.complianceRisk.listLaneStops(laneId);
         for (const stop of existingStops) {
           await this.complianceRisk.deleteLaneStop(laneId, stop.id);
@@ -473,7 +468,7 @@ export class LaneBuilderPageComponent {
         await this.complianceRisk.createLaneStop(laneId, {
           sequence: sequence++,
           companyId: stop.companyId,
-          expectedArrival: stop.expectedArrival || null,
+          expectedArrival: null,
         });
       }
 
@@ -494,7 +489,7 @@ export class LaneBuilderPageComponent {
           carrierCompanyId: leg.carrierCompanyId,
           transportMode: leg.transportMode,
           expectedDurationHours: leg.durationHours,
-          expectedArrival: leg.expectedArrival || null,
+          expectedArrival: null,
         });
       }
 
@@ -532,21 +527,24 @@ export class LaneBuilderPageComponent {
     return this.complianceAssessment()?.cells.filter((c) => c.stop_sequence === seq) ?? [];
   }
 
-  private collectComplianceStops(): Array<{ companyId: number; expectedArrival: string }> {
-    const stops: Array<{ companyId: number; expectedArrival: string }> = [];
-    const arrivalDates = this.builderArrivalDates();
+  // Блок 1 (round 2): stops no longer carry an expectedArrival — the
+  // backend computes each stop's ETA itself from cumulative leg
+  // durations (see collectComplianceLegs below), so there is nothing
+  // date-related left to collect here at all.
+  private collectComplianceStops(): Array<{ companyId: number }> {
+    const stops: Array<{ companyId: number }> = [];
     const originCompany = this.builderOriginCompanyId();
     if (originCompany !== null) {
-      stops.push({ companyId: originCompany, expectedArrival: this.builderDepartureDate() });
+      stops.push({ companyId: originCompany });
     }
-    this.builderCheckpoints().forEach((cp, idx) => {
+    this.builderCheckpoints().forEach((cp) => {
       if (cp.companyId !== null) {
-        stops.push({ companyId: cp.companyId, expectedArrival: arrivalDates[idx] ?? '' });
+        stops.push({ companyId: cp.companyId });
       }
     });
     const destCompany = this.builderDestCompanyId();
     if (destCompany !== null) {
-      stops.push({ companyId: destCompany, expectedArrival: arrivalDates[arrivalDates.length - 1] ?? '' });
+      stops.push({ companyId: destCompany });
     }
     return stops;
   }
@@ -563,8 +561,14 @@ export class LaneBuilderPageComponent {
    * This is a deliberate simplification: the common case (every slot
    * assigned) sends every leg; a lane with gaps sends fewer.
    */
+  // Блок 1 (round 2): durationHours is the ONE input the backend now needs
+  // to compute ETAs at all (see docs/COMPLIANCE_RISK.md in the backend
+  // repo) — sent as null, not defaulted to 0, when the field hasn't been
+  // filled in, so a missing lead time correctly makes every stop after it
+  // unable to get a computed ETA instead of silently being treated as an
+  // instant (zero-hour) leg.
   private collectComplianceLegs(): Array<{
-    fromSequence: number; toSequence: number; carrierCompanyId: number | null; transportMode: string; durationHours: number; expectedArrival: string;
+    fromSequence: number; toSequence: number; carrierCompanyId: number | null; transportMode: string; durationHours: number | null;
   }> {
     const seqs = computeComplianceStopSequences(
       this.builderOriginCompanyId(),
@@ -572,9 +576,8 @@ export class LaneBuilderPageComponent {
       this.builderDestCompanyId(),
     );
     const slotSequences = [seqs.origin, ...seqs.checkpoints, seqs.destination];
-    const arrivalDates = this.builderArrivalDates();
 
-    const legs: Array<{ fromSequence: number; toSequence: number; carrierCompanyId: number | null; transportMode: string; durationHours: number; expectedArrival: string }> = [];
+    const legs: Array<{ fromSequence: number; toSequence: number; carrierCompanyId: number | null; transportMode: string; durationHours: number | null }> = [];
     this.builderSegments().forEach((seg, i) => {
       const fromSeq = slotSequences[i];
       const toSeq = slotSequences[i + 1];
@@ -584,8 +587,7 @@ export class LaneBuilderPageComponent {
         toSequence: toSeq,
         carrierCompanyId: seg.carrierCompanyId,
         transportMode: seg.transportMode,
-        durationHours: parseDurationHrs(seg.durationHrs) ?? 0,
-        expectedArrival: arrivalDates[i] ?? '',
+        durationHours: parseDurationHrs(seg.durationHrs),
       });
     });
     return legs;
