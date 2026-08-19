@@ -516,7 +516,7 @@ export class LaneBuilderPageComponent {
   // destination sites never did, even though they use the SAME shared
   // Temperature Control field (routeConfig().temperature) and the exact
   // screenshot this round is grounded in has its conflict on the
-  // DESTINATION stop ("dhl office, Brussels"), not a checkpoint. Same
+  // DESTINATION stop ("carrier office, Brussels"), not a checkpoint. Same
   // pattern, reused rather than re-derived.
   originSiteCapabilityConflict(): CapabilityConflict {
     const loc = this.builderOriginLoc();

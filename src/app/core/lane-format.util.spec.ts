@@ -35,11 +35,11 @@ describe('checkCarrierModeConsistency', () => {
   });
 
   it('does not flag a real air carrier at an air node', () => {
-    expect(checkCarrierModeConsistency('Lufthansa Cargo', 'Air Hub').implausible).toBe(false);
+    expect(checkCarrierModeConsistency('Nordwind Cargo', 'Air Hub').implausible).toBe(false);
   });
 
   it('does not flag a carrier with no mode-specific keyword at all', () => {
     expect(checkCarrierModeConsistency('Cardinal Health', 'Final Mile Van').implausible).toBe(false);
-    expect(checkCarrierModeConsistency('UPS Healthcare', 'Transit Hub').implausible).toBe(false);
+    expect(checkCarrierModeConsistency('Vantage Healthcare', 'Transit Hub').implausible).toBe(false);
   });
 });

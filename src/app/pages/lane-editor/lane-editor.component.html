@@ -123,7 +123,7 @@
       </label>
       <label class="field"><span>Compliance / Cert</span><input type="text" [(ngModel)]="stopDraft.complianceStatus" placeholder="e.g. GDP + IATA CEIV" /></label>
       <label class="field field--wide"><span>Stop Summary</span><textarea rows="2" [(ngModel)]="stopDraft.summary" placeholder="Describe this checkpoint's role in the lane."></textarea></label>
-      <label class="field field--wide"><span>Plan Notes (one per line: Label: Detail)</span><textarea rows="3" [(ngModel)]="stopDraft.planNotes" placeholder="Plan A - Air Freight: Company: DHL   Mode: Cold Chain   Certification: GDP"></textarea></label>
+      <label class="field field--wide"><span>Plan Notes (one per line: Label: Detail)</span><textarea rows="3" [(ngModel)]="stopDraft.planNotes" placeholder="Plan A - Air Freight: Company: Meridian Express   Mode: Cold Chain   Certification: GDP"></textarea></label>
     </div>
     <div class="form-footer">
       <button type="button" class="button button--primary" (click)="saveStop()">{{ editingStopId() !== null ? 'Save Changes' : 'Add Stop' }}</button>

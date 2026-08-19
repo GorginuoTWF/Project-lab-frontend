@@ -36,7 +36,7 @@ function makeStop(overrides: Partial<LaneStop> = {}): LaneStop {
     riskTone: 'positive',
     leadTime: '8 Hours',
     laneLabel: 'Origin',
-    facility: 'Lufthansa Cargo',
+    facility: 'Nordwind Cargo',
     summary: 'Origin facility',
     planItems: [],
     ...overrides,

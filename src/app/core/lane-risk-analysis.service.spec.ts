@@ -32,9 +32,9 @@ function validCell(overrides: Partial<ComplianceCell> = {}): ComplianceCell {
 
 const NO_CONFLICT = { conflict: false, unverified: false, reason: null } as const;
 
-/** The exact route from this round's grounding screenshots: Toronto (Pharma, origin) -> Madrid (checkpoint) -> Brussels dhl office (destination, bonded_warehouse, no company linked). */
+/** The exact route from this round's grounding screenshots: Toronto (Pharma, origin) -> Madrid (checkpoint) -> Brussels carrier office (destination, bonded_warehouse, no company linked). */
 function screenshotStops(): LaneRiskAnalysisStopInput[] {
-  const brusselsConflict = checkTemperatureCapabilityConflict('dhl office (BRU)', 'bonded_warehouse', '2C - 8C (Cold Chain)');
+  const brusselsConflict = checkTemperatureCapabilityConflict('carrier office (BRU)', 'bonded_warehouse', '2C - 8C (Cold Chain)');
   return [
     {
       slotKey: 'origin',
@@ -59,7 +59,7 @@ function screenshotStops(): LaneRiskAnalysisStopInput[] {
     {
       slotKey: 'destination',
       code: 'BRU',
-      name: 'dhl office',
+      name: 'carrier office',
       companyLinked: false, // COMPANY: TBD
       leadTimeHoursToHere: 12,
       capabilityConflict: brusselsConflict,
@@ -77,7 +77,7 @@ describe('buildLaneRiskAnalysis — the screenshot lane (YYZ -> MAD -> BRU)', ()
 
   it('has a blocker for Brussels citing bonded_warehouse vs cold_chain_2_8', () => {
     const analysis = buildLaneRiskAnalysis(screenshotStops(), 'Under 72 Hours', [], new Date('2026-08-19T00:00:00Z'));
-    const brusselsBlocker = analysis.blockers.find((b) => b.domain === 'Operational' && b.stopLabel.includes('dhl office'));
+    const brusselsBlocker = analysis.blockers.find((b) => b.domain === 'Operational' && b.stopLabel.includes('carrier office'));
     expect(brusselsBlocker).toBeTruthy();
     expect(brusselsBlocker!.explanation).toContain('bonded_warehouse');
     expect(brusselsBlocker!.explanation).toContain('cold_chain_2_8');
@@ -85,14 +85,14 @@ describe('buildLaneRiskAnalysis — the screenshot lane (YYZ -> MAD -> BRU)', ()
 
   it('has a line about COMPANY: TBD (company_not_linked) in the not-evaluated section', () => {
     const analysis = buildLaneRiskAnalysis(screenshotStops(), 'Under 72 Hours', [], new Date('2026-08-19T00:00:00Z'));
-    const brusselsGap = analysis.notEvaluated.find((n) => n.stopLabel.includes('dhl office'));
+    const brusselsGap = analysis.notEvaluated.find((n) => n.stopLabel.includes('carrier office'));
     expect(brusselsGap).toBeTruthy();
     expect(brusselsGap!.reason).toBe('company_not_linked');
   });
 
   it("names the deciding stop in the summary sentence, not just 'blocked' with no reference", () => {
     const analysis = buildLaneRiskAnalysis(screenshotStops(), 'Under 72 Hours', [], new Date('2026-08-19T00:00:00Z'));
-    expect(analysis.decidingSummary).toContain('dhl office');
+    expect(analysis.decidingSummary).toContain('carrier office');
     expect(analysis.decidingSummary).toMatch(/-?\d/); // rule 4.5: no wording without a number
   });
 
@@ -105,8 +105,8 @@ describe('buildLaneRiskAnalysis — the screenshot lane (YYZ -> MAD -> BRU)', ()
   it('an accepted exception downgrades the site-capability conflict off the blockers list', () => {
     const stops = screenshotStops();
     stops[2] = { ...stops[2], acceptedException: { reason: 'Manual cold-pack override approved by QA', acceptedAt: '2026-08-19T10:00:00Z' } };
-    const analysis = buildLaneRiskAnalysis(stops, 'Under 72 Hours', [{ stopLabel: 'dhl office (BRU)', reason: 'Manual cold-pack override approved by QA', acceptedAt: '2026-08-19T10:00:00Z' }], new Date('2026-08-19T00:00:00Z'));
-    expect(analysis.blockers.some((b) => b.stopLabel.includes('dhl office'))).toBe(false);
+    const analysis = buildLaneRiskAnalysis(stops, 'Under 72 Hours', [{ stopLabel: 'carrier office (BRU)', reason: 'Manual cold-pack override approved by QA', acceptedAt: '2026-08-19T10:00:00Z' }], new Date('2026-08-19T00:00:00Z'));
+    expect(analysis.blockers.some((b) => b.stopLabel.includes('carrier office'))).toBe(false);
     expect(analysis.laneLevel).not.toBe('blocked');
     expect(analysis.acceptedExceptions.length).toBe(1);
   });

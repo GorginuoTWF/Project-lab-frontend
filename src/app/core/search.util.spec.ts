@@ -28,7 +28,7 @@ function makeStop(overrides: Record<string, unknown> = {}) {
     riskTone: 'positive' as const,
     leadTime: '8 Hours',
     laneLabel: 'Origin',
-    facility: 'Lufthansa Cargo',
+    facility: 'Nordwind Cargo',
     summary: 'Origin facility',
     planItems: [],
     ...overrides,
@@ -92,12 +92,12 @@ describe('buildSearchResults', () => {
       makeLane({
         id: 'lane-2',
         label: 'ORD Route',
-        stops: [makeStop({ id: 5, code: 'ORD-HUB', name: "Chicago O'Hare", location: 'Chicago, USA', facility: 'UPS Healthcare' })],
+        stops: [makeStop({ id: 5, code: 'ORD-HUB', name: "Chicago O'Hare", location: 'Chicago, USA', facility: 'Vantage Healthcare' })],
       }),
     ];
     expect(buildSearchResults(lanes, 'ord-hub')[0].results[0].key).toBe('stop:lane-2:5');
     expect(buildSearchResults(lanes, 'chicago')[0].kind).toBe('stop');
-    expect(buildSearchResults(lanes, 'ups healthcare')[0].results[0].subtitle).toBe('ORD Route · Chicago, USA');
+    expect(buildSearchResults(lanes, 'vantage healthcare')[0].results[0].subtitle).toBe('ORD Route · Chicago, USA');
   });
 
   it('groups lanes and stops separately when both match the same query', () => {

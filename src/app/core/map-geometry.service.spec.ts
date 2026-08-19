@@ -12,7 +12,7 @@ function makePoint(overrides: Partial<LaneMapPoint> = {}): LaneMapPoint {
 
 function makeStop(overrides: Partial<LaneStop> = {}): LaneStop {
   return {
-    id: 1, code: 'BRU', name: 'dhl office', location: 'Brussels, Belgium', type: 'Air Hub',
+    id: 1, code: 'BRU', name: 'carrier office', location: 'Brussels, Belgium', type: 'Air Hub',
     temperature: '2C - 8C (Cold Chain)', complianceStatus: 'Pending Review', riskTag: 'Risk Low',
     riskTone: 'positive', leadTime: '12 Hours', laneLabel: 'Checkpoint', facility: 'TBD',
     summary: '', planItems: [],
@@ -65,7 +65,7 @@ describe('resolveGeoCoordinate — stop markers land on their own city, not a co
 
   it('a stop marker resolves to the exact same pixel as that city\'s own background hub dot', () => {
     const brussels = LOGISTICS_LOCATIONS.find((loc) => loc.code === 'BRU')!;
-    const stopCoord = resolveGeoCoordinate(makeStop({ code: 'BRU', name: 'dhl office', location: 'Brussels, Belgium' }));
+    const stopCoord = resolveGeoCoordinate(makeStop({ code: 'BRU', name: 'carrier office', location: 'Brussels, Belgium' }));
     const markerPx = projectCoordinate(stopCoord!);
     const hubPx = projectCoordinate({ latitude: brussels.lat, longitude: brussels.lon });
     expect(markerPx).toEqual(hubPx);

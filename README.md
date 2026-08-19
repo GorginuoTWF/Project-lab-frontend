@@ -1,6 +1,40 @@
-# Frontend
+# Project-lab-frontend
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.0.
+An Angular 21 supply-chain risk portal ("4VISO Risk Intelligence Portal"). It began as an
+Angular CLI tutorial (see `MISTAKES_FIXED.md` for that history) and grew into two genuinely
+different things sharing one app shell:
+
+- **A real, backend-connected compliance domain** — `compliance-report` (certificate directory
+  + per-lane compliance matrix, merged with the former standalone "What's Expiring" screen in
+  round 4) talks to `Project-lab-backend`'s Postgres-backed API (`core/compliance-risk.service.ts`)
+  for real company certifications, expiry tracking, and frozen assessment snapshots.
+- **A self-contained lane-planning prototype** — `lane-builder`, `lane-editor`, `all-lanes`,
+  `analysis`, `lane-overview` keep their entire state in the browser's `localStorage`
+  (`core/lane-workspace.store.ts`) and compute their own **operational** risk client-side
+  (`core/risk-engine.service.ts` — route/transport factors). This is a separate measure from
+  the backend's **compliance** risk and the two are deliberately never merged into one number
+  (see `docs/RISK_MODEL.md`).
+
+This split is a documented, deliberate scope decision (`Project-lab-backend/docs/NEXT_STEPS.md`
+has the full plan for porting the rest to the real backend, never executed), not an accident.
+
+## Stack
+
+Angular 21 (standalone components, signals, `ChangeDetectionStrategy.OnPush` throughout), RxJS,
+no UI component library — every control is hand-built against `src/styles.css`'s shared design
+tokens. **Vitest** for unit tests, **Playwright** for e2e. No state-management library — page
+state lives in small, focused services/stores under `core/` (`session.store.ts`,
+`lane-workspace.store.ts`, `compliance-risk.service.ts`, `risk-engine.service.ts`,
+`risk-explanation.service.ts`).
+
+## Pages
+
+| Route | Backed by |
+|---|---|
+| `/auth` | Real backend login/register (`session.store.ts` → `core/auth.service.ts` → `POST /api/login`/`/register`) |
+| `/compliance-report`, `/compliance-report/:laneId` | Real backend — certificate directory (window-filterable: all/expired/0-30/31-60/61-90 days) + per-lane stop×cert compliance matrix, snapshot history, diffing, CSV export, document upload/verification |
+| `/lane-builder`, `/lane-editor`, `/all-lanes`, `/analysis`, `/lane-overview` | `localStorage` prototype — route planning, client-side operational risk scoring, an interactive SVG world map |
+| `/expiring` | Redirects to `/compliance-report` (merged in round 4 — see that page's window filter) |
 
 ## Development server
 
@@ -76,8 +110,11 @@ in one run genuinely tripped during development of this suite.
 2. The compliance report matrix renders real, distinct certificate
    statuses, and clicking a cell opens an explanation panel with actual
    content, not an empty overlay.
-3. The "What's Expiring" screen (Блок 3) shows real seeded certifications
-   in their correct time windows.
+3. The certificate directory (compliance-report; the former standalone
+   "What's Expiring" screen was merged into it in round 4) shows real
+   seeded certifications in their correct expiry windows, the window
+   filter narrows the table correctly, the old `/expiring` URL redirects
+   here, and the sidebar's "What's Expiring" link opens it pre-filtered.
 4. Saving two assessment snapshots in a row creates two history entries
    and opens a "what changed" comparison (Блок 2).
 
@@ -96,6 +133,30 @@ Evaluate Compliance never literally produces the word "BLOCKED" — that
 belongs to a different, disconnected risk domain, see
 `docs/RISK_MODEL.md`), the spec file's own comments explain what was found
 and why the assertion was written the way it was.
+
+## What's implemented
+
+- The full compliance-report domain: certificate directory with window filtering, per-lane
+  compliance matrix with a click-through explanation panel, assessment snapshot history +
+  rules-version-aware diffing, CSV export, document upload/download/integrity check,
+  auditor verification, remediation suggestions for a blocked stop/leg.
+- The lane-planning prototype: route builder with an interactive world map, operational risk
+  scoring with a full factor breakdown (`shared/risk-explanation/`), a written whole-lane risk
+  analysis report, global search across lanes/stops.
+- Real JWT-backed auth calling the real Go backend (not a fake/local check).
+- A Playwright e2e suite (see below) and a Vitest unit suite covering the pure utility/service
+  layer (`core/*.util.ts`, `core/*.service.ts`).
+
+## What's deliberately not implemented
+
+- **No backend persistence for the lane-planning prototype pages** — `lane-builder`,
+  `lane-editor`, `all-lanes`, `analysis`, `lane-overview` stay `localStorage`-only. See
+  `Project-lab-backend/docs/NEXT_STEPS.md` for the schema/endpoint/effort plan, never executed.
+- **Operational risk and compliance risk are never combined into one score** — a deliberate
+  domain-modeling decision (`docs/RISK_MODEL.md`), not a missing feature.
+- **`docs/UI_AUDIT_2026-08-17.md` / `docs/UI_AUDIT_2026-08-19.md`** are dated point-in-time
+  audit snapshots, not living documents — check `Project-lab-backend/docs/PROJECT_AUDIT.md`
+  (round 4, the latest) for current known gaps and dead code.
 
 ## Additional Resources
 

@@ -275,7 +275,7 @@ export const DEFAULT_LANE_STOPS: LaneStop[] = [
     facility: 'Pfizer',
     summary: 'Validated inventory is staged and sealed for export pickup.',
     planItems: [
-      { label: 'Road Transportation', detail: 'Company: DHL Supply Chain   Mode: 2C - 8C GDP   Certification: GDP Certified', status: 'Low', tone: 'positive' },
+      { label: 'Road Transportation', detail: 'Company: Meridian Supply Chain   Mode: 2C - 8C GDP   Certification: GDP Certified', status: 'Low', tone: 'positive' },
     ],
   },
   {
@@ -290,10 +290,10 @@ export const DEFAULT_LANE_STOPS: LaneStop[] = [
     riskTone: 'positive',
     leadTime: '10-11 Hours',
     laneLabel: 'Transit Hub',
-    facility: 'Lufthansa Cargo',
+    facility: 'Nordwind Cargo',
     summary: 'Airport handling is aligned and uplift windows remain inside target.',
     planItems: [
-      { label: 'Air Freight', detail: 'Company: DHL Aviation (Charter)   Mode: Controlled pharma cabin   Certification: GDP + IATA CEIV', status: 'Low', tone: 'positive' },
+      { label: 'Air Freight', detail: 'Company: Meridian Aviation (Charter)   Mode: Controlled pharma cabin   Certification: GDP + IATA CEIV', status: 'Low', tone: 'positive' },
     ],
   },
   {
@@ -308,7 +308,7 @@ export const DEFAULT_LANE_STOPS: LaneStop[] = [
     riskTone: 'warning',
     leadTime: '12 Hours',
     laneLabel: 'Transfer Hub',
-    facility: 'UPS Healthcare',
+    facility: 'Vantage Healthcare',
     summary: 'Transfer capacity is available, but customs handoff needs active monitoring.',
     alertNote: 'Severe congestion reported. Expected delay in customs clearance (4-6h).',
     planItems: [
@@ -328,11 +328,11 @@ export const DEFAULT_LANE_STOPS: LaneStop[] = [
     riskTone: 'positive',
     leadTime: 'Receiving Ready',
     laneLabel: 'Destination',
-    facility: 'FedEx Logistics',
+    facility: 'Solstice Logistics',
     summary: 'Destination receiving is prepared for final QA and same-day put-away.',
     planItems: [
-      { label: 'Plan B - LAX Distribution Center', detail: 'Time: Ready   Mode: Final Mile Van   Company: UPS Healthcare', status: '0.01', tone: 'positive' },
-      { label: 'Plan C - LAX Distribution Center', detail: 'Time: Ready   Mode: Final Mile Van   Company: FedEx Logistics', status: '0.01', tone: 'positive' },
+      { label: 'Plan B - LAX Distribution Center', detail: 'Time: Ready   Mode: Final Mile Van   Company: Vantage Healthcare', status: '0.01', tone: 'positive' },
+      { label: 'Plan C - LAX Distribution Center', detail: 'Time: Ready   Mode: Final Mile Van   Company: Solstice Logistics', status: '0.01', tone: 'positive' },
     ],
   },
 ];
@@ -398,29 +398,29 @@ export function buildBuiltInLanes(mainStops: LaneStop[], originCode: string, des
 
   const lane2Stops = [
     laneAnchorStop(originStop, 201, { summary: `Origin staging remains aligned to ${origin}.` }),
-    scenarioStop(202, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Transit Hub', facility: 'Lufthansa Cargo', summary: 'European uplift remains stable for the Chicago contingency route.', planItems: [{ label: 'Air Freight', detail: 'Company: Lufthansa Cargo   Mode: Controlled Room   Certification: GDP + IATA CEIV', status: 'Low', tone: 'positive' }] }),
-    scenarioStop(203, { code: 'ORD-HUB', name: "Chicago O'Hare (ORD) airport", location: 'Chicago, USA', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '13 Hours', laneLabel: 'Transfer Hub', facility: 'UPS Healthcare', summary: 'Chicago capacity remains strong with lower congestion than JFK.', planItems: [{ label: 'Plan A - Cross-dock transfer', detail: 'Time: 13 Hours   Mode: Transit Hub   Company: UPS Healthcare', status: 'Low', tone: 'positive' }] }),
+    scenarioStop(202, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Transit Hub', facility: 'Nordwind Cargo', summary: 'European uplift remains stable for the Chicago contingency route.', planItems: [{ label: 'Air Freight', detail: 'Company: Nordwind Cargo   Mode: Controlled Room   Certification: GDP + IATA CEIV', status: 'Low', tone: 'positive' }] }),
+    scenarioStop(203, { code: 'ORD-HUB', name: "Chicago O'Hare (ORD) airport", location: 'Chicago, USA', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '13 Hours', laneLabel: 'Transfer Hub', facility: 'Vantage Healthcare', summary: 'Chicago capacity remains strong with lower congestion than JFK.', planItems: [{ label: 'Plan A - Cross-dock transfer', detail: 'Time: 13 Hours   Mode: Transit Hub   Company: Vantage Healthcare', status: 'Low', tone: 'positive' }] }),
     laneAnchorStop(destinationStop, 204, { summary: `Final delivery stays locked to ${destination}.` }),
   ];
 
   const lane3Stops = [
     laneAnchorStop(originStop, 301),
-    scenarioStop(302, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-10 Hours', laneLabel: 'Transit Hub', facility: 'Swissport Pharma', summary: 'Primary export node stays green before rerouting southbound.' }),
-    scenarioStop(303, { code: 'ATL-HUB', name: 'Hartsfield-Jackson Atlanta airport', location: 'Atlanta, USA', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '13 Hours', laneLabel: 'Transfer Hub', facility: 'UPS Healthcare', summary: 'Atlanta keeps a balanced risk profile and strong domestic uplift windows.', planItems: [{ label: 'Plan A - Delta transfer', detail: 'Time: 13 Hours   Mode: Transit Hub   Company: UPS Healthcare', status: 'Low', tone: 'positive' }] }),
+    scenarioStop(302, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-10 Hours', laneLabel: 'Transit Hub', facility: 'Alpine Pharma Handling', summary: 'Primary export node stays green before rerouting southbound.' }),
+    scenarioStop(303, { code: 'ATL-HUB', name: 'Hartsfield-Jackson Atlanta airport', location: 'Atlanta, USA', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '13 Hours', laneLabel: 'Transfer Hub', facility: 'Vantage Healthcare', summary: 'Atlanta keeps a balanced risk profile and strong domestic uplift windows.', planItems: [{ label: 'Plan A - Delta transfer', detail: 'Time: 13 Hours   Mode: Transit Hub   Company: Vantage Healthcare', status: 'Low', tone: 'positive' }] }),
     laneAnchorStop(destinationStop, 304),
   ];
 
   const lane4Stops = [
     laneAnchorStop(originStop, 401),
-    scenarioStop(402, { code: 'AMS-HUB', name: 'Amsterdam Airport (AMS)', location: 'Amsterdam, Netherlands', type: 'Air Hub', temperature: 'Cool Room', complianceStatus: 'GDP + CEIV Pharma', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '10-11 Hours', laneLabel: 'Transit Hub', facility: 'KLM Cargo', summary: 'Amsterdam provides a robust westbound handoff with strong cool-room coverage.' }),
-    scenarioStop(403, { code: 'ORD-HUB', name: "Chicago O'Hare (ORD) airport", location: 'Chicago, USA', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '12 Hours', laneLabel: 'Transfer Hub', facility: 'FedEx Healthcare', summary: 'Dual-hub fallback reduces pressure on the transatlantic handoff.' }),
+    scenarioStop(402, { code: 'AMS-HUB', name: 'Amsterdam Airport (AMS)', location: 'Amsterdam, Netherlands', type: 'Air Hub', temperature: 'Cool Room', complianceStatus: 'GDP + CEIV Pharma', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '10-11 Hours', laneLabel: 'Transit Hub', facility: 'Tulip Air Cargo', summary: 'Amsterdam provides a robust westbound handoff with strong cool-room coverage.' }),
+    scenarioStop(403, { code: 'ORD-HUB', name: "Chicago O'Hare (ORD) airport", location: 'Chicago, USA', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '12 Hours', laneLabel: 'Transfer Hub', facility: 'Solstice Healthcare', summary: 'Dual-hub fallback reduces pressure on the transatlantic handoff.' }),
     laneAnchorStop(destinationStop, 404),
   ];
 
   const lane5Stops = [
     laneAnchorStop(originStop, 501),
-    scenarioStop(502, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Transit Hub', facility: 'Lufthansa Cargo', summary: 'Departure timing is preserved for the Dallas route option.' }),
-    scenarioStop(503, { code: 'DFW-HUB', name: 'Dallas airport (DFW)', location: 'Dallas, USA', type: 'Transit Hub', temperature: 'Cool Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '13-14 Hours', laneLabel: 'Transfer Hub', facility: 'UPS Healthcare', summary: 'Dallas offers a wider domestic recovery window for west coast delivery.' }),
+    scenarioStop(502, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Transit Hub', facility: 'Nordwind Cargo', summary: 'Departure timing is preserved for the Dallas route option.' }),
+    scenarioStop(503, { code: 'DFW-HUB', name: 'Dallas airport (DFW)', location: 'Dallas, USA', type: 'Transit Hub', temperature: 'Cool Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '13-14 Hours', laneLabel: 'Transfer Hub', facility: 'Vantage Healthcare', summary: 'Dallas offers a wider domestic recovery window for west coast delivery.' }),
     laneAnchorStop(destinationStop, 504),
   ];
 
@@ -432,23 +432,23 @@ export function buildBuiltInLanes(mainStops: LaneStop[], originCode: string, des
 
   const lane7Stops = [
     laneAnchorStop(fixedOriginStop, 701, { summary: 'Origin staging aligned for Boston biotech corridor shipment.' }),
-    scenarioStop(702, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Export Hub', facility: 'Brussels Airlines Cargo', summary: 'EU export confirmed for Boston-bound pharma consignment.' }),
-    scenarioStop(703, { code: 'JFK-HUB', name: 'JFK International Airport', location: 'New York, USA', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '9-10 Hours', laneLabel: 'US Entry Hub', facility: 'FedEx Express', summary: 'US customs entry and onward transfer to Boston Logan.' }),
-    scenarioStop(704, { code: 'BOS-AIR', name: 'Boston Logan Airport (BOS)', location: 'Boston, USA', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'FDA Compliant', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '3-4 Hours', laneLabel: 'Regional Hub', facility: 'DHL Express', summary: 'Boston Logan provides direct pharmaceutical intake for the New England distribution network.' }),
+    scenarioStop(702, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Export Hub', facility: 'Ardennes Air Cargo', summary: 'EU export confirmed for Boston-bound pharma consignment.' }),
+    scenarioStop(703, { code: 'JFK-HUB', name: 'JFK International Airport', location: 'New York, USA', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '9-10 Hours', laneLabel: 'US Entry Hub', facility: 'Solstice Express', summary: 'US customs entry and onward transfer to Boston Logan.' }),
+    scenarioStop(704, { code: 'BOS-AIR', name: 'Boston Logan Airport (BOS)', location: 'Boston, USA', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'FDA Compliant', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '3-4 Hours', laneLabel: 'Regional Hub', facility: 'Meridian Express', summary: 'Boston Logan provides direct pharmaceutical intake for the New England distribution network.' }),
     scenarioStop(705, { code: 'BOS-DC', name: 'Boston Distribution Center', location: 'Boston, USA', type: 'Final Mile Van', temperature: '2C - 8C', complianceStatus: 'FDA Compliant', riskTag: 'Risk Low', riskTone: 'positive', leadTime: 'Receiving Ready', laneLabel: 'Destination', facility: 'Cardinal Health', summary: 'Boston DC serves the New England biotech and hospital pharmacy network.' }),
   ];
 
   const lane8Stops = [
     laneAnchorStop(fixedOriginStop, 801, { summary: 'Origin staging prepared for streamlined Boston delivery.' }),
-    scenarioStop(802, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '7-8 Hours', laneLabel: 'Export Hub', facility: 'Lufthansa Cargo', summary: 'Direct BOS-bound consignment exits EU on an accelerated uplift window.' }),
-    scenarioStop(803, { code: 'JFK-HUB', name: 'JFK International Airport', location: 'New York, USA', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8 Hours', laneLabel: 'US Entry Hub', facility: 'UPS Healthcare', summary: 'Reduced JFK dwell time with pre-cleared FDA customs documentation.' }),
+    scenarioStop(802, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '7-8 Hours', laneLabel: 'Export Hub', facility: 'Nordwind Cargo', summary: 'Direct BOS-bound consignment exits EU on an accelerated uplift window.' }),
+    scenarioStop(803, { code: 'JFK-HUB', name: 'JFK International Airport', location: 'New York, USA', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8 Hours', laneLabel: 'US Entry Hub', facility: 'Vantage Healthcare', summary: 'Reduced JFK dwell time with pre-cleared FDA customs documentation.' }),
     scenarioStop(804, { code: 'BOS-DC', name: 'Boston Distribution Center', location: 'Boston, USA', type: 'Final Mile Van', temperature: '2C - 8C', complianceStatus: 'FDA Compliant', riskTag: 'Risk Low', riskTone: 'positive', leadTime: 'Receiving Ready', laneLabel: 'Destination', facility: 'AmerisourceBergen', summary: 'Direct delivery bypasses Logan airport transfer, reducing total elapsed time by ~4 hours.' }),
   ];
 
   const lane9Stops = [
     laneAnchorStop(fixedOriginStop, 901, { summary: 'Origin staging for EU intra-continental distribution to Frankfurt.' }),
-    scenarioStop(902, { code: 'AMS-HUB', name: 'Amsterdam Airport Schiphol', location: 'Amsterdam, Netherlands', type: 'Air Hub', temperature: 'Cool Room', complianceStatus: 'GDP + CEIV Pharma', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '4-5 Hours', laneLabel: 'EU Transfer Hub', facility: 'KLM Cargo', summary: 'AMS-certified GDP cross-dock maintains cold integrity for the short-haul Frankfurt leg.' }),
-    scenarioStop(903, { code: 'FRA-HUB', name: 'Frankfurt Airport (FRA)', location: 'Frankfurt, Germany', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'GDP Certified', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '3-4 Hours', laneLabel: 'Import Hub', facility: 'Lufthansa Cargo', summary: 'Frankfurt serves as the primary EU pharmaceutical import and Central European distribution gateway.' }),
+    scenarioStop(902, { code: 'AMS-HUB', name: 'Amsterdam Airport Schiphol', location: 'Amsterdam, Netherlands', type: 'Air Hub', temperature: 'Cool Room', complianceStatus: 'GDP + CEIV Pharma', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '4-5 Hours', laneLabel: 'EU Transfer Hub', facility: 'Tulip Air Cargo', summary: 'AMS-certified GDP cross-dock maintains cold integrity for the short-haul Frankfurt leg.' }),
+    scenarioStop(903, { code: 'FRA-HUB', name: 'Frankfurt Airport (FRA)', location: 'Frankfurt, Germany', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'GDP Certified', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '3-4 Hours', laneLabel: 'Import Hub', facility: 'Nordwind Cargo', summary: 'Frankfurt serves as the primary EU pharmaceutical import and Central European distribution gateway.' }),
     scenarioStop(904, { code: 'FRA-DC', name: 'Frankfurt Distribution Center', location: 'Frankfurt, Germany', type: 'Final Mile Van', temperature: '2C - 8C', complianceStatus: 'GDP Certified', riskTag: 'Risk Low', riskTone: 'positive', leadTime: 'Receiving Ready', laneLabel: 'Destination', facility: 'Rhenus Healthcare', summary: 'Frankfurt DC provides same-day put-away for Central European hospital supply chains.' }),
   ];
 
@@ -460,29 +460,29 @@ export function buildBuiltInLanes(mainStops: LaneStop[], originCode: string, des
 
   const lane11Stops = [
     laneAnchorStop(fixedOriginStop, 1101, { summary: 'Long-haul consignment staged for the Asia-Pacific corridor.' }),
-    scenarioStop(1102, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Export Hub', facility: 'Brussels Airlines Cargo', summary: 'APAC consignment enters EU export lane with full GDP and TGA documentation.' }),
+    scenarioStop(1102, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Export Hub', facility: 'Ardennes Air Cargo', summary: 'APAC consignment enters EU export lane with full GDP and TGA documentation.' }),
     scenarioStop(1103, { code: 'DXB-HUB', name: 'Dubai International Airport', location: 'Dubai, UAE', type: 'Transit Hub', temperature: 'Cool Room', complianceStatus: 'GDP + CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '10-11 Hours', laneLabel: 'APAC Gateway', facility: 'Emirates SkyCargo', summary: 'Dubai SkyCargo serves as the primary APAC gateway with dedicated pharma facilities.' }),
     scenarioStop(1104, { code: 'SIN-HUB', name: 'Singapore Changi Airport', location: 'Singapore', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Southeast Asia Hub', facility: 'Singapore Airlines Cargo', summary: 'Changi connects the Middle East corridor to Oceania with minimal dwell time.' }),
-    scenarioStop(1105, { code: 'SYD-DC', name: 'Sydney Distribution Center', location: 'Sydney, Australia', type: 'Final Mile Van', temperature: '2C - 8C', complianceStatus: 'TGA Compliant', riskTag: 'Risk Low', riskTone: 'positive', leadTime: 'Receiving Ready', laneLabel: 'Destination', facility: 'DHL Supply Chain', summary: 'Sydney DC serves Eastern Australia pharmaceutical hospital networks under TGA cold-chain protocol.' }),
+    scenarioStop(1105, { code: 'SYD-DC', name: 'Sydney Distribution Center', location: 'Sydney, Australia', type: 'Final Mile Van', temperature: '2C - 8C', complianceStatus: 'TGA Compliant', riskTag: 'Risk Low', riskTone: 'positive', leadTime: 'Receiving Ready', laneLabel: 'Destination', facility: 'Meridian Supply Chain', summary: 'Sydney DC serves Eastern Australia pharmaceutical hospital networks under TGA cold-chain protocol.' }),
   ];
 
   const lane12Stops = [
     laneAnchorStop(fixedOriginStop, 1201, { summary: 'Streamlined APAC staging for direct Dubai–Sydney backup route.' }),
-    scenarioStop(1202, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Export Hub', facility: 'Lufthansa Cargo', summary: 'APAC direct export from Brussels with pre-cleared TGA documentation and faster uplift.' }),
+    scenarioStop(1202, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Export Hub', facility: 'Nordwind Cargo', summary: 'APAC direct export from Brussels with pre-cleared TGA documentation and faster uplift.' }),
     scenarioStop(1203, { code: 'DXB-HUB', name: 'Dubai International Airport', location: 'Dubai, UAE', type: 'Transit Hub', temperature: 'Cool Room', complianceStatus: 'GDP + CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '10-11 Hours', laneLabel: 'APAC Gateway', facility: 'Emirates SkyCargo', summary: 'Dubai direct to Sydney reduces total elapsed time by bypassing the Singapore transfer hub.' }),
     scenarioStop(1204, { code: 'SYD-DC', name: 'Sydney Distribution Center', location: 'Sydney, Australia', type: 'Final Mile Van', temperature: '2C - 8C', complianceStatus: 'TGA Compliant', riskTag: 'Risk Low', riskTone: 'positive', leadTime: 'Receiving Ready', laneLabel: 'Destination', facility: 'Sigma Healthcare', summary: 'Direct Dubai–Sydney delivery saves approximately 4 hours versus the primary DXB+SIN route.' }),
   ];
 
   const lane13Stops = [
     laneAnchorStop(fixedOriginStop, 1301, { summary: 'Nordic corridor staging from Brussels pharmaceutical hub.' }),
-    scenarioStop(1302, { code: 'AMS-HUB', name: 'Amsterdam Airport Schiphol', location: 'Amsterdam, Netherlands', type: 'Air Hub', temperature: 'Cool Room', complianceStatus: 'GDP + CEIV Pharma', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '3-4 Hours', laneLabel: 'Nordic Gateway', facility: 'KLM Cargo', summary: 'Amsterdam provides direct northbound service to Stockholm with strong SLA coverage.' }),
+    scenarioStop(1302, { code: 'AMS-HUB', name: 'Amsterdam Airport Schiphol', location: 'Amsterdam, Netherlands', type: 'Air Hub', temperature: 'Cool Room', complianceStatus: 'GDP + CEIV Pharma', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '3-4 Hours', laneLabel: 'Nordic Gateway', facility: 'Tulip Air Cargo', summary: 'Amsterdam provides direct northbound service to Stockholm with strong SLA coverage.' }),
     scenarioStop(1303, { code: 'ARN-HUB', name: 'Stockholm Arlanda Airport', location: 'Stockholm, Sweden', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'GDP Certified', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '3 Hours', laneLabel: 'Nordic Hub', facility: 'SAS Cargo', summary: 'Arlanda customs clearance is expedited for pre-registered GDP pharma consignments.' }),
     scenarioStop(1304, { code: 'STO-DC', name: 'Stockholm Distribution Center', location: 'Stockholm, Sweden', type: 'Final Mile Van', temperature: '2C - 8C', complianceStatus: 'GDP Certified', riskTag: 'Risk Low', riskTone: 'positive', leadTime: 'Receiving Ready', laneLabel: 'Destination', facility: 'Tamro AB', summary: 'Stockholm DC covers the Scandinavian healthcare and hospital pharmacy network under full GDP compliance.' }),
   ];
 
   const lane14Stops = [
     laneAnchorStop(fixedOriginStop, 1401, { summary: 'Nordic backup route staged for Frankfurt connection to Stockholm.' }),
-    scenarioStop(1402, { code: 'FRA-HUB', name: 'Frankfurt Airport (FRA)', location: 'Frankfurt, Germany', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'GDP Certified', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '4-5 Hours', laneLabel: 'EU Transit Hub', facility: 'Lufthansa Cargo', summary: 'Frankfurt provides robust northbound connectivity when Amsterdam capacity is constrained.' }),
+    scenarioStop(1402, { code: 'FRA-HUB', name: 'Frankfurt Airport (FRA)', location: 'Frankfurt, Germany', type: 'Transit Hub', temperature: 'Cold Room', complianceStatus: 'GDP Certified', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '4-5 Hours', laneLabel: 'EU Transit Hub', facility: 'Nordwind Cargo', summary: 'Frankfurt provides robust northbound connectivity when Amsterdam capacity is constrained.' }),
     scenarioStop(1403, { code: 'ARN-DC', name: 'Stockholm Distribution Center', location: 'Stockholm, Sweden', type: 'Final Mile Van', temperature: '2C - 8C', complianceStatus: 'GDP Certified', riskTag: 'Risk Low', riskTone: 'positive', leadTime: 'Receiving Ready', laneLabel: 'Destination', facility: 'Tamro AB', summary: 'Frankfurt backup arrives Stockholm within SLA, approximately +2 hours versus the AMS primary.' }),
   ];
 
@@ -495,14 +495,14 @@ export function buildBuiltInLanes(mainStops: LaneStop[], originCode: string, des
 
   const lane16Stops = [
     laneAnchorStop(fixedOriginStop, 1601, { summary: 'Middle East–India corridor staging for Mumbai delivery.' }),
-    scenarioStop(1602, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Export Hub', facility: 'Brussels Airlines Cargo', summary: 'India-bound consignment exits EU with CDSCO pre-approval and GDP documentation.' }),
+    scenarioStop(1602, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Export Hub', facility: 'Ardennes Air Cargo', summary: 'India-bound consignment exits EU with CDSCO pre-approval and GDP documentation.' }),
     scenarioStop(1603, { code: 'DXB-HUB', name: 'Dubai International Airport', location: 'Dubai, UAE', type: 'Transit Hub', temperature: 'Cool Room', complianceStatus: 'GDP + CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '6-7 Hours', laneLabel: 'Middle East Hub', facility: 'Emirates SkyCargo', summary: 'Dubai hub provides reliable India-bound connections with 2x daily Mumbai uplift windows.' }),
     scenarioStop(1604, { code: 'BOM-DC', name: 'Mumbai Distribution Center', location: 'Mumbai, India', type: 'Final Mile Van', temperature: '2C - 8C', complianceStatus: 'CDSCO Certified', riskTag: 'Risk Low', riskTone: 'positive', leadTime: 'Receiving Ready', laneLabel: 'Destination', facility: 'Mahindra Logistics', summary: 'Mumbai DC serves Western India pharmaceutical distribution under CDSCO cold-chain protocol.' }),
   ];
 
   const lane17Stops = [
     laneAnchorStop(fixedOriginStop, 1701, { summary: 'Backup Mumbai routing via Qatar Airways Doha hub.' }),
-    scenarioStop(1702, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Export Hub', facility: 'Lufthansa Cargo', summary: 'Doha-bound export follows identical EU clearance path as the DXB primary route.' }),
+    scenarioStop(1702, { code: 'BRU-AIR', name: 'Brussels Airport (BRU)', location: 'Zaventem, Belgium', type: 'Air Hub', temperature: 'Cold Room', complianceStatus: 'IATA CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '8-9 Hours', laneLabel: 'Export Hub', facility: 'Nordwind Cargo', summary: 'Doha-bound export follows identical EU clearance path as the DXB primary route.' }),
     scenarioStop(1703, { code: 'DOH-HUB', name: 'Hamad International Airport', location: 'Doha, Qatar', type: 'Transit Hub', temperature: 'Cool Room', complianceStatus: 'GDP + CEIV', riskTag: 'Risk Low', riskTone: 'positive', leadTime: '6-8 Hours', laneLabel: 'Middle East Hub', facility: 'Qatar Airways Cargo', summary: 'Doha hub offers a competitive alternative to DXB with strong daily Mumbai flight frequency.' }),
     scenarioStop(1704, { code: 'BOM-DC', name: 'Mumbai Distribution Center', location: 'Mumbai, India', type: 'Final Mile Van', temperature: '2C - 8C', complianceStatus: 'CDSCO Certified', riskTag: 'Risk Low', riskTone: 'positive', leadTime: 'Receiving Ready', laneLabel: 'Destination', facility: 'Mahindra Logistics', summary: 'Mumbai DC via Doha — competitive on certain Qatar schedules, arriving slightly ahead of DXB routing.' }),
   ];
