@@ -1,0 +1,85 @@
+<div class="page-header">
+  <div>
+    <p class="page-eyebrow">Compliance Risk</p>
+    <h1>What's Expiring</h1>
+    <p>
+      Certifications across your own lanes, grouped by how much time is left — not just
+      "valid or not", but when it stops being true.
+    </p>
+  </div>
+</div>
+
+  <p *ngIf="loading()" class="empty-state-text">Loading…</p>
+  <p *ngIf="error()" class="report-error">{{ error() }}</p>
+
+  <ng-container *ngIf="!loading() && !error()">
+    <div class="expiring-window" *ngFor="let w of windowOrder">
+      <h2 class="expiring-window__title">
+        {{ windowLabel[w] }}
+        <span class="expiring-window__count">({{ rowsByWindow()[w].length }})</span>
+      </h2>
+      <p *ngIf="rowsByWindow()[w].length === 0" class="empty-state-text">Nothing in this window.</p>
+      <table *ngIf="rowsByWindow()[w].length" class="expiring-table">
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Certification</th>
+            <th>Expires</th>
+            <th>Days remaining</th>
+            <th>Affected routes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of rowsByWindow()[w]">
+            <td>{{ row.company_name }}</td>
+            <td>{{ row.certification_code }} — {{ row.certification_name }}</td>
+            <td>{{ row.expires_at }}</td>
+            <td [class.expiring-table__days--overdue]="row.daysRemaining < 0">{{ row.daysRemaining }}</td>
+            <td>
+              <span *ngIf="row.affected_lane_ids.length === 0" class="empty-state-text">none</span>
+              <a *ngFor="let laneId of row.affected_lane_ids" [routerLink]="['/compliance-report', laneId]" class="expiring-table__lane-link">Lane #{{ laneId }}</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Блок 3 item 3: "not expiring", but the same underlying question —
+         "do we actually know". A held-and-verified certification is never
+         listed here (compliance/engine.go's own document+verification
+         gate means anything in the windows above already has a document
+         on file by definition) — this section is exactly the complement:
+         nothing to check yet, or a confirmed absence. -->
+    <div class="expiring-window">
+      <h2 class="expiring-window__title">
+        Unknown / Not Held
+        <span class="expiring-window__count">({{ unknownOrNotHeld().length }})</span>
+      </h2>
+      <p class="expiring-window__hint">Not "expiring" — a real, distinct gap: no record on file at all, or a confirmed absence.</p>
+      <p *ngIf="unknownOrNotHeld().length === 0" class="empty-state-text">Nothing unresolved.</p>
+      <table *ngIf="unknownOrNotHeld().length" class="expiring-table">
+        <thead>
+          <tr>
+            <th>Route</th>
+            <th>Company</th>
+            <th>Certification</th>
+            <th>Status</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let gap of unknownOrNotHeld()">
+            <td>
+              <a [routerLink]="['/compliance-report', gap.lane_id]" class="expiring-table__lane-link">
+                Lane #{{ gap.lane_id }}<ng-container *ngIf="gap.stop_sequence !== null"> · Stop #{{ gap.stop_sequence }}</ng-container><ng-container *ngIf="gap.leg_sequence !== null"> · Leg #{{ gap.leg_sequence }}</ng-container>
+              </a>
+            </td>
+            <td>{{ gap.company_name }}</td>
+            <td>{{ gap.certification_code }}</td>
+            <td><span class="status-chip status-chip--sm" [class]="'status-chip--' + gap.status">{{ gap.status }}</span></td>
+            <td>{{ gap.reason }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>

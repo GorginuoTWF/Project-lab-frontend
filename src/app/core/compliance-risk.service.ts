@@ -240,6 +240,34 @@ export interface ExpiringCertification {
   expires_at: string;
   reference_number: string;
   reason: string;
+  // Блок 3 (round 3): the caller's own lanes this company touches — never
+  // another user's, same ownership boundary the endpoint itself enforces.
+  affected_lane_ids: number[];
+}
+
+// Блок 3 (round 3): a required certification with no record on file at
+// all, or an explicit not_held — a real gap, distinct from "expiring",
+// across every one of the caller's own lanes right now. See expiring.go's
+// unknownOrNotHeldEntry.
+export interface UnknownOrNotHeldCertification {
+  lane_id: number;
+  stop_sequence: number | null;
+  leg_sequence: number | null;
+  company_name: string;
+  certification_code: string;
+  status: 'unknown' | 'not_held';
+  reason: string;
+}
+
+// GET /api/expiring?days=N's full response shape (Блок 3, round 3) — was a
+// flat ExpiringCertification[] before this round; a deliberate contract
+// change, since the flat shape had no way to carry expired certs or the
+// unknown/not_held section at all. See listExpiringCertifications's own
+// comment for why the old, narrower shape is still exposed separately.
+export interface ExpiringOverview {
+  expiring_soon: ExpiringCertification[];
+  expired: ExpiringCertification[];
+  unknown_or_not_held: UnknownOrNotHeldCertification[];
 }
 
 // Shared across every place a compliance status gets rendered (the report
@@ -400,9 +428,17 @@ export class ComplianceRiskService {
   }
 
   // Portfolio-wide, not lane-scoped — see ExpiringCertification's doc comment.
-  listExpiringCertifications(days?: number): Promise<ExpiringCertification[]> {
+  getExpiringOverview(days?: number): Promise<ExpiringOverview> {
     const query = days !== undefined ? `?days=${days}` : '';
-    return firstValueFrom(this.http.get<ExpiringCertification[]>(`${environment.apiUrl}/api/expiring${query}`));
+    return firstValueFrom(this.http.get<ExpiringOverview>(`${environment.apiUrl}/api/expiring${query}`));
+  }
+
+  // Kept for the lane-overview sidebar widget, which only ever needed the
+  // expiring_soon count/list — extracts that one array from the fuller
+  // ExpiringOverview response rather than making every existing caller of
+  // this method learn the new three-section shape.
+  listExpiringCertifications(days?: number): Promise<ExpiringCertification[]> {
+    return this.getExpiringOverview(days).then((overview) => overview.expiring_soon);
   }
 
   // ── CSV export (Этап 5) ─────────────────────────────────────────────────

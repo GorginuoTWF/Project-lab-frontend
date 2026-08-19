@@ -1,0 +1,52 @@
+.expiring-window {
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.expiring-window__title {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.expiring-window__count {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.expiring-window__hint {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  color: var(--text-faint);
+}
+
+.expiring-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+.expiring-table th,
+.expiring-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.expiring-table th {
+  color: var(--text-faint);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+}
+.expiring-table__days--overdue {
+  color: var(--danger);
+  font-weight: 700;
+}
+.expiring-table__lane-link {
+  display: inline-block;
+  margin-right: 8px;
+  color: var(--accent, var(--primary));
+  text-decoration: none;
+}
+.expiring-table__lane-link:hover {
+  text-decoration: underline;
+}

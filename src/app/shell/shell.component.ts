@@ -6,6 +6,7 @@ import { LaneWorkspaceStore } from '../core/lane-workspace.store';
 import { SessionStore } from '../core/session.store';
 import { ToastService } from '../core/toast.service';
 import { buildSearchResults, MIN_SEARCH_QUERY_LENGTH, SearchResult } from '../core/search.util';
+import { ComplianceRiskService } from '../core/compliance-risk.service';
 
 /**
  * Workspace layout: topbar (brand, global search, profile) + sidebar
@@ -24,10 +25,16 @@ import { buildSearchResults, MIN_SEARCH_QUERY_LENGTH, SearchResult } from '../co
 export class ShellComponent {
   private readonly router = inject(Router);
   private readonly session = inject(SessionStore);
+  private readonly complianceRisk = inject(ComplianceRiskService);
   protected readonly toastService = inject(ToastService);
   protected readonly workspace = inject(LaneWorkspaceStore);
 
   readonly laneManagementExpanded = this.workspace.laneManagementExpanded;
+
+  // Блок 3 item 5 (round 3): number of certifications expiring in the next
+  // 30 days, across the caller's own lanes — zero is not shown at all
+  // (see the template), rather than a distracting "0" badge.
+  readonly expiringSoonCount = signal(0);
 
   // ── Global search (Task 2) ──────────────────────────────────────────────
   // "Risk events" was in scope but has no real data source right now —
@@ -46,6 +53,13 @@ export class ShellComponent {
   readonly showEmptyState = computed(
     () => this.rawQuery().trim().length >= this.minSearchQueryLength && this.debouncedQuery().trim().length >= this.minSearchQueryLength && this.searchGroups().length === 0,
   );
+
+  constructor() {
+    void this.complianceRisk
+      .getExpiringOverview(30)
+      .then((overview) => this.expiringSoonCount.set(overview.expiring_soon.length))
+      .catch(() => {}); // best-effort — a missing badge is not worth a toast on every page load
+  }
 
   toggleLaneManagement(): void {
     this.workspace.toggleLaneManagement();

@@ -223,6 +223,17 @@
   opacity: 0.75;
 }
 
+.sidebar-link__badge {
+  margin-left: auto;
+  min-width: 18px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--warn-bg, var(--surface-raised));
+  color: var(--warn, var(--text));
+  font-size: 0.7rem;
+  text-align: center;
+}
+
 .sidebar-link--active {
   background: rgba(var(--primary-rgb), 0.14);
   color: var(--primary-strong);
