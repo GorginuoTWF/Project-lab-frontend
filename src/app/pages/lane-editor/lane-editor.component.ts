@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import {
   buildScheduleEntries,
   createLaneStopDraft,
+  formatLeadTime,
   getPlanItemCertification,
   getPlanItemCompany,
   getPlanItemMode,
@@ -168,6 +169,7 @@ export class LaneEditorPageComponent {
 
   readonly getTransportModeIconType = getTransportModeIconType;
   readonly getTransportModeLabel = getTransportModeLabel;
+  readonly formatLeadTime = formatLeadTime;
   readonly getPlanItemCompany = getPlanItemCompany;
   readonly getPlanItemMode = getPlanItemMode;
   readonly getPlanItemCertification = getPlanItemCertification;

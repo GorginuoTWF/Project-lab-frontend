@@ -1,7 +1,7 @@
 import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { getPlanItemCertification, getPlanItemCompany, getPlanItemMode, getTransportModeIconType, getTransportModeLabel } from '../../core/lane-format.util';
+import { checkCarrierModeConsistency, formatLeadTime, getPlanItemCertification, getPlanItemCompany, getPlanItemMode, getTransportModeIconType, getTransportModeLabel } from '../../core/lane-format.util';
 import { LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { RiskEngineService } from '../../core/risk-engine.service';
 import { LaneStop, LaneVariantId, NotEvaluatedItem, RiskVerdict, SiteCapabilityRiskFlag } from '../../core/models';
@@ -52,6 +52,7 @@ export class LaneOverviewPageComponent {
 
   readonly getTransportModeIconType = getTransportModeIconType;
   readonly getTransportModeLabel = getTransportModeLabel;
+  readonly formatLeadTime = formatLeadTime;
   readonly getPlanItemCompany = getPlanItemCompany;
   readonly getPlanItemMode = getPlanItemMode;
   readonly getPlanItemCertification = getPlanItemCertification;
@@ -155,6 +156,11 @@ export class LaneOverviewPageComponent {
 
   flagsForStop(stopId: number): SiteCapabilityRiskFlag[] {
     return this.activeLaneSiteCapabilityFlags().filter((f) => f.stopId === stopId);
+  }
+
+  /** Блок 4: "Theta Overland Freight" at an Air Hub-style plausibility check — a minor advisory, surfaced but never silently accepted. */
+  carrierModeWarning(stop: LaneStop): string | null {
+    return checkCarrierModeConsistency(stop.facility, stop.type).reason;
   }
 
   segmentAvailableModes(precedingStopIndex: number): readonly string[] {

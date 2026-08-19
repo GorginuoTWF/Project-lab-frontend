@@ -96,6 +96,18 @@ export function getAlternativeRoleLabel(index: number): string {
   return `Alt ${index + 1}`;
 }
 
+// Блок 4: lead time is free text (lane-editor's input only suggests "e.g.
+// 10-12 Hours" as a placeholder, it doesn't enforce a unit) — a value
+// typed as a bare number ("12") would otherwise render as "LEAD TIME 12"
+// with nothing telling the reader what unit that is. Only appends a unit
+// when the string has no letters at all; anything that already reads as
+// "8-9 Hours", "Receiving Ready", "TBD", etc. is left untouched.
+export function formatLeadTime(leadTime: string | null | undefined): string {
+  const trimmed = (leadTime ?? '').trim();
+  if (!trimmed || /[a-zA-Z]/.test(trimmed)) return trimmed;
+  return `${trimmed} Hours`;
+}
+
 export function getTransportModeIconType(mode: string): string {
   const normalized = (mode ?? '').toLowerCase();
   if (normalized.includes('air') || normalized.includes('charter')) return 'airplane';
@@ -117,6 +129,38 @@ export function getTransportModeLabel(mode: string): string {
   if (normalized.includes('sea') || normalized.includes('ship')) return 'Sea Freight';
   if (normalized.includes('warehouse')) return 'Warehouse Transfer';
   return mode || 'Transport';
+}
+
+// Блок 4: a narrow, conservative heuristic — only fires on carrier names
+// that are UNAMBIGUOUSLY one mode family (e.g. "Overland", "Trucking" ==
+// ground-only; "Airlines", "SkyCargo" == air-only) paired with a stop
+// whose transport mode is the opposite family. Deliberately does not try
+// to catch every possible mismatch — a false positive here would train
+// users to ignore the warning, so it only speaks up when it's confident.
+const GROUND_ONLY_CARRIER_KEYWORDS = ['overland', 'trucking', 'haulage'];
+const AIR_ONLY_CARRIER_KEYWORDS = ['airlines', 'air cargo', 'skycargo', 'airways'];
+
+export interface CarrierModeConsistency {
+  implausible: boolean;
+  reason: string | null;
+}
+
+/** Flags a stop whose facility name reads as one transport-mode family while its own `type` is the other — e.g. "Theta Overland Freight" at an "Air Hub" node. A minor advisory (mode or carrier could be the wrong one), not a blocker. */
+export function checkCarrierModeConsistency(facility: string, type: string): CarrierModeConsistency {
+  const carrier = (facility ?? '').toLowerCase();
+  const mode = (type ?? '').toLowerCase();
+  const isAirMode = mode.includes('air') || mode.includes('charter');
+  const isGroundMode = mode.includes('ground') || mode.includes('reefer');
+  const soundsGroundOnly = GROUND_ONLY_CARRIER_KEYWORDS.some((keyword) => carrier.includes(keyword));
+  const soundsAirOnly = AIR_ONLY_CARRIER_KEYWORDS.some((keyword) => carrier.includes(keyword));
+
+  if (isAirMode && soundsGroundOnly) {
+    return { implausible: true, reason: `"${facility}" reads as a ground carrier, but this stop's mode is "${type}" — check whether the mode or the carrier is the mistake.` };
+  }
+  if (isGroundMode && soundsAirOnly) {
+    return { implausible: true, reason: `"${facility}" reads as an air carrier, but this stop's mode is "${type}" — check whether the mode or the carrier is the mistake.` };
+  }
+  return { implausible: false, reason: null };
 }
 
 export function buildPlanItemsFromDraft(draft: LaneStopDraft): PlanItem[] {

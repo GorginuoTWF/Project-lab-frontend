@@ -528,6 +528,14 @@
   color: var(--primary-strong);
 }
 
+/* Блок 4: a softer tone than the default (warn-colored) .alert-banner —
+   this is a "double-check this" advisory, not a confirmed conflict. */
+.alert-banner--minor {
+  background: var(--neutral-bg);
+  border-color: var(--neutral);
+  color: var(--text-muted);
+}
+
 .cert-status-empty {
   font-size: 0.85rem;
   color: var(--text-muted);

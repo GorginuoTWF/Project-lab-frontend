@@ -86,7 +86,7 @@
   </div>
   <div class="overview-summary__stats">
     <div><span>Temperature Control</span><strong>{{ store.routeConfig().temperature }}</strong></div>
-    <div><span>Lead Time</span><strong>{{ store.currentLaneDuration() }}</strong></div>
+    <div><span>Lead Time</span><strong>{{ formatLeadTime(store.currentLaneDuration()) }}</strong></div>
     <div><span>Service Commitment</span><strong>{{ store.routeConfig().serviceLevel }}</strong></div>
     <div>
       <span>Compliance</span>
@@ -160,7 +160,7 @@
     <div class="route-inspector__stats">
       <div><span>Start Position</span><strong>{{ store.activeLaneEndpoints().start }}</strong></div>
       <div><span>Destination</span><strong>{{ store.activeLaneEndpoints().destination }}</strong></div>
-      <div><span>Lead Time</span><strong>{{ store.selectedStop()?.leadTime }}</strong></div>
+      <div><span>Lead Time</span><strong>{{ formatLeadTime(store.selectedStop()?.leadTime) }}</strong></div>
       <div><span>Operator</span><strong>{{ store.selectedStop()?.facility }}</strong></div>
     </div>
     <div *ngIf="store.selectedStop()?.alertNote" class="alert-banner">{{ store.selectedStop()?.alertNote }}</div>
@@ -193,7 +193,7 @@
         <div class="transport-flow-leg__body">
           <div class="transport-flow-leg__carrier">{{ getTransportCarrierForConnector(i - 1) }}</div>
           <div class="transport-flow-leg__metrics">
-            <div class="transport-flow-leg__metric"><span>Est. Time</span><strong>{{ getStopAtIndex(i - 1)?.leadTime }}</strong></div>
+            <div class="transport-flow-leg__metric"><span>Est. Time</span><strong>{{ formatLeadTime(getStopAtIndex(i - 1)?.leadTime) }}</strong></div>
             <div class="transport-flow-leg__metric"><span>Reliability</span><strong>{{ getLegReliabilityDisplay(i - 1) }}</strong></div>
             <div class="transport-flow-leg__metric">
               <span>Risk</span>
@@ -223,7 +223,7 @@
     <article class="timeline-card" [class.timeline-card--focus]="store.highlightedOverviewStopId() === stop.id" [class.timeline-card--alert]="stop.riskTone !== 'positive'">
       <div class="timeline-card__header">
         <div class="timeline-card__title-block">
-          <span class="timeline-card__icon">{{ stop.code.slice(0, 2) }}</span>
+          <span class="timeline-card__icon" [title]="'Stop code: ' + stop.code">{{ stop.code.slice(0, 2) }}</span>
           <div><h2>{{ stop.name }}</h2><p>{{ stop.location }}</p></div>
         </div>
         <div class="timeline-card__risk-badge">
@@ -241,7 +241,7 @@
       <div class="timeline-card__details">
         <div><span>Mode</span><strong>{{ stop.type }}</strong></div>
         <div><span>Temp</span><strong>{{ stop.temperature }}</strong></div>
-        <div><span>Lead Time</span><strong>{{ stop.leadTime }}</strong></div>
+        <div><span>Lead Time</span><strong>{{ formatLeadTime(stop.leadTime) }}</strong></div>
         <div title="Deterministic demo attribute (site-attributes.util.ts) — same stop id always yields the same storage type; not fetched from any real site record.">
           <span>Storage</span><strong>{{ storageTypeLabel(stop) }}</strong>
         </div>
@@ -257,14 +257,18 @@
             <strong *ngSwitchCase="'no-requirements'" class="cert-status-empty">No certifications required</strong>
             <div *ngSwitchCase="'assessed'" class="cert-status-list">
               <div *ngFor="let cell of asAssessedCells(stopComplianceState(stop))" class="cert-status-row">
-                <span class="status-chip status-chip--sm" [class]="'status-chip--' + cell.status">
+                <span
+                  class="status-chip status-chip--sm"
+                  [class]="'status-chip--' + cell.status"
+                  [title]="complianceStatusLabel[cell.status] + ' — ' + cell.reason"
+                >
                   {{ complianceStatusIcon[cell.status] }} {{ cell.certification_code }}
                 </span>
                 <span *ngIf="cell.expires_at" class="cert-status-expiry">exp {{ cell.expires_at }}</span>
                 <span
                   class="cert-doc-indicator"
                   [class.cert-doc-indicator--present]="cell.has_document"
-                  [title]="cell.has_document ? 'Document on file' : 'No document on file'"
+                  [title]="cell.has_document ? 'A certificate document has been uploaded for this record.' : 'No certificate document has been uploaded — this status is based on the record alone.'"
                 >
                   {{ cell.has_document ? 'Doc' : 'No doc' }}
                 </span>
@@ -279,6 +283,10 @@
            siteCapabilityFlags), not a decorative badge — each flag here
            genuinely raised this lane's operational riskScore. -->
       <div *ngFor="let flag of flagsForStop(stop.id)" class="alert-banner">{{ flag.reason }}</div>
+      <!-- Блок 4: carrier/mode plausibility — minor advisory, distinct
+           styling from the site-capability blockers above (this is a
+           "double-check this" note, not a confirmed conflict). -->
+      <div *ngIf="carrierModeWarning(stop) as warning" class="alert-banner alert-banner--minor">{{ warning }}</div>
     </article>
   </ng-container>
 </section>
