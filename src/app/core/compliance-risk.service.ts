@@ -52,6 +52,27 @@ export interface ComplianceCell {
   // gate.
   verified: boolean;
   verified_at: string | null;
+  // Blok 1 (round 3): "what would unblock this" — other companies in the
+  // same city that hold this exact certification type valid/expiring_soon
+  // right now (remediation.go). null = not applicable (this cell isn't
+  // not_held/expired); [] = searched, found nobody; non-empty = real
+  // candidates. See risk_assessment.go's own comment on why this field
+  // deliberately isn't marked optional/omitempty on the Go side.
+  remediation: RemediationCandidate[] | null;
+}
+
+// Blok 1 (round 3): a real alternative company for a not_held/expired cell
+// — see remediation.go for the exact matching/ranking rules. storage_type
+// is informational context, not a filter (no backend concept of "required
+// handling regime" exists to filter against — see migrations/0024's own
+// comment).
+export interface RemediationCandidate {
+  company_id: number;
+  company_name: string;
+  city: string;
+  storage_type: string | null;
+  rank_tier: 'valid_with_document' | 'expiring_soon';
+  reason: string;
 }
 
 // One lane_legs row on its own (feature/carrier-compliance) — separate
@@ -101,6 +122,9 @@ export interface ComplianceLegCell {
   // gate.
   verified: boolean;
   verified_at: string | null;
+  // See ComplianceCell.remediation's own doc comment — same rule, keyed on
+  // the leg's carrier company instead of a stop's company.
+  remediation: RemediationCandidate[] | null;
 }
 
 export interface ComplianceSummary {

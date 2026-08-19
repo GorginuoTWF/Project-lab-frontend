@@ -21,6 +21,7 @@ import {
   ComplianceLegCell,
   ComplianceRiskService,
   ComplianceStatus,
+  RemediationCandidate,
 } from '../../core/compliance-risk.service';
 import { SupplyChainMapComponent } from '../../shared/supply-chain-map/supply-chain-map.component';
 import { TransportIconComponent } from '../../shared/transport-icon/transport-icon.component';
@@ -184,18 +185,64 @@ export class LaneBuilderPageComponent {
    * оценки — кто из участников этому не соответствует").
    */
   readonly nonCompliantParticipants = computed<
-    Array<{ label: string; certCode: string; status: ComplianceStatus; reason: string }>
+    Array<{
+      label: string;
+      certCode: string;
+      certTypeId: number;
+      status: ComplianceStatus;
+      reason: string;
+      remediation: RemediationCandidate[] | null;
+      applySlot: 'origin' | number | 'destination' | null;
+    }>
   >(() => {
     const assessment = this.complianceAssessment();
     if (!assessment) return [];
     const stopEntries = assessment.cells
       .filter((c) => c.status !== 'valid')
-      .map((c) => ({ label: `Stop #${c.stop_sequence} — ${c.company_name}`, certCode: c.certification_code, status: c.status, reason: c.reason }));
+      .map((c) => ({
+        label: `Stop #${c.stop_sequence} — ${c.company_name}`,
+        certCode: c.certification_code,
+        certTypeId: c.certification_type_id,
+        status: c.status,
+        reason: c.reason,
+        remediation: c.remediation,
+        applySlot: this.slotForStopSequence(c.stop_sequence),
+      }));
     const legEntries = assessment.leg_cells
       .filter((c: ComplianceLegCell) => c.status !== 'valid')
-      .map((c) => ({ label: `Leg #${c.leg_sequence} — ${c.carrier_company_name ?? 'no carrier assigned'}`, certCode: c.certification_code, status: c.status, reason: c.reason }));
+      .map((c) => ({
+        label: `Leg #${c.leg_sequence} — ${c.carrier_company_name ?? 'no carrier assigned'}`,
+        certCode: c.certification_code,
+        certTypeId: c.certification_type_id,
+        status: c.status,
+        reason: c.reason,
+        remediation: c.remediation,
+        applySlot: null, // Блок 1 (round 3): "apply to constructor" only wired for stop companies today — a leg's carrier picker isn't keyed the same way (see updateCheckpointCompany's sibling for legs, which doesn't exist yet).
+      }));
     return [...stopEntries, ...legEntries];
   });
+
+  // Блок 1 (round 3): "chem razblokirovat'" — reverse of stopSequenceFor,
+  // so a backend stop_sequence coming back on a compliance cell can be
+  // mapped to the actual company picker to update when a remediation
+  // candidate is applied.
+  private slotForStopSequence(seq: number): 'origin' | number | 'destination' | null {
+    const seqs = computeComplianceStopSequences(
+      this.builderOriginCompanyId(),
+      this.builderCheckpoints().map((cp) => cp.companyId),
+      this.builderDestCompanyId(),
+    );
+    if (seqs.origin === seq) return 'origin';
+    if (seqs.destination === seq) return 'destination';
+    const cpIdx = seqs.checkpoints.findIndex((s) => s === seq);
+    return cpIdx >= 0 ? cpIdx : null;
+  }
+
+  applyRemediationCandidate(applySlot: 'origin' | number | 'destination', candidate: RemediationCandidate): void {
+    if (applySlot === 'origin') this.builderOriginCompanyId.set(candidate.company_id);
+    else if (applySlot === 'destination') this.builderDestCompanyId.set(candidate.company_id);
+    else this.updateCheckpointCompany(applySlot, candidate.company_id);
+  }
 
   // ── Compliance evaluation (Stage 2): sends the route above to the
   // backend and reads back a real assessment. `builderComplianceLaneId`

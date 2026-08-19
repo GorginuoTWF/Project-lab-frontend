@@ -518,6 +518,25 @@
             <li *ngFor="let gap of nonCompliantParticipants()">
               <span class="status-chip status-chip--sm" [class]="'status-chip--' + gap.status">{{ complianceStatusIcon[gap.status] }} {{ gap.certCode }}</span>
               {{ gap.label }} — {{ gap.reason }}
+              <!-- Блок 1 (round 3): "chem razblokirovat'" — real,
+                   same-city, currently-valid candidates from remediation.go,
+                   never invented. Applying one directly sets the company
+                   picker; it does not run automatically. -->
+              <div *ngIf="gap.remediation !== null" class="remediation-block">
+                <p class="remediation-block__title">What would unblock this:</p>
+                <p *ngIf="gap.remediation.length === 0" class="remediation-block__empty">
+                  No candidates in the directory — no other company in the same city holds {{ gap.certCode }} valid or expiring_soon right now.
+                </p>
+                <ul *ngIf="gap.remediation.length" class="remediation-block__list">
+                  <li *ngFor="let candidate of gap.remediation">
+                    <span class="status-chip status-chip--sm" [class.status-chip--expiring_soon]="candidate.rank_tier === 'expiring_soon'" [class.status-chip--valid]="candidate.rank_tier === 'valid_with_document'">
+                      {{ candidate.company_name }} ({{ candidate.city }}<ng-container *ngIf="candidate.storage_type">, {{ candidate.storage_type }}</ng-container>)
+                    </span>
+                    {{ candidate.reason }}
+                    <button *ngIf="gap.applySlot !== null" type="button" class="button button--ghost button--sm" (click)="applyRemediationCandidate(gap.applySlot, candidate)">Use this company</button>
+                  </li>
+                </ul>
+              </div>
             </li>
           </ul>
         </ng-container>

@@ -25,6 +25,7 @@ function validCell(overrides: Partial<ComplianceCell> = {}): ComplianceCell {
     document_size_bytes: 1024,
     verified: true,
     verified_at: '2026-01-01',
+    remediation: null,
     ...overrides,
   };
 }

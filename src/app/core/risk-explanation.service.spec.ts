@@ -22,7 +22,7 @@ function makeCell(status: ComplianceStatus, overrides: Partial<ComplianceCell> =
     certification_code: 'GDP', certification_name: 'Good Distribution Practice', issuing_body: 'EU',
     status, reason: `status is ${status}`, issued_at: null, expires_at: null, evidence_source: 'demo',
     assessed_against: '2026-01-01', approximate: false, company_certification_id: 1, reference_number: null,
-    has_document: false, document_sha256: null, document_size_bytes: null, verified: false, verified_at: null,
+    has_document: false, document_sha256: null, document_size_bytes: null, verified: false, verified_at: null, remediation: null,
     ...overrides,
   };
 }
