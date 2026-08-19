@@ -9,6 +9,18 @@ import { LaneMapPoint, MapHub, MapRouteSegment, MapViewBox } from '../../core/mo
 
 const FULL_WORLD: MapViewBox = { x: 0, y: 0, w: 360, h: 220 };
 
+// Блок 3 (round 2): human labels for the dash-per-mode line styles defined
+// in supply-chain-map.component.css (.map-route--<key>) — used to build the
+// line-style legend so "dashed vs solid means a different transport mode"
+// is stated on screen instead of left implicit.
+const MODE_LEGEND_LABELS: Record<string, string> = {
+  airplane: 'Air (solid)',
+  truck: 'Road (dashed)',
+  ship: 'Sea (fine dotted)',
+  train: 'Rail (dash-dot)',
+  courier: 'Courier / final mile (dotted)',
+};
+
 /**
  * The interactive supply-chain SVG map: world outline, background hub dots,
  * a route line with markers, and pan/zoom/fit controls. Previously this
@@ -81,6 +93,19 @@ export class SupplyChainMapComponent {
     return d ? [{ d, modeClass: '', implausible: false, tooltip: '' }] : [];
   });
 
+  /** De-duped, first-appearance-ordered list of line styles actually used by the current route's legs — empty (and hidden) when the caller hasn't provided per-leg `segments` at all. */
+  readonly routeModeLegend = computed<{ modeClass: string; label: string }[]>(() => {
+    const seen = new Set<string>();
+    const legend: { modeClass: string; label: string }[] = [];
+    for (const seg of this.segments()) {
+      const type = getTransportModeIconType(seg.mode);
+      if (seen.has(type)) continue;
+      seen.add(type);
+      legend.push({ modeClass: `map-route--${type}`, label: MODE_LEGEND_LABELS[type] ?? seg.mode });
+    }
+    return legend;
+  });
+
   private readonly allHubs = computed<MapHub[]>(() =>
     LOGISTICS_LOCATIONS.map((loc) => {
       const p = projectCoordinate({ latitude: loc.lat, longitude: loc.lon });
@@ -95,9 +120,13 @@ export class SupplyChainMapComponent {
     const highlighted = new Set(this.highlightHubCodes());
     const zoom = FULL_WORLD.w / v.w;
     return this.allHubs().filter((hub) => {
+      // A route marker already draws its own dot+label at this exact
+      // projected point (both go through projectCoordinate) — drawing the
+      // background hub dot here too would duplicate it (Блок 3).
+      if (routeCodes.has(hub.code)) return false;
       const inView = hub.px >= v.x - pad && hub.px <= v.x + v.w + pad && hub.py >= v.y - pad && hub.py <= v.y + v.h + pad;
       if (!inView) return false;
-      if (routeCodes.has(hub.code) || highlighted.has(hub.code)) return true;
+      if (highlighted.has(hub.code)) return true;
       return zoom >= 1.8;
     });
   });

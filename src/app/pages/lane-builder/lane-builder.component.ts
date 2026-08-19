@@ -741,6 +741,6 @@ export class LaneBuilderPageComponent {
 
   private toMapPoint(id: number, loc: LogisticsLocation, kind: LaneMapPoint['kind'], isActive: boolean): LaneMapPoint {
     const { x, y } = projectCoordinate({ latitude: loc.lat, longitude: loc.lon });
-    return { stopId: id, code: loc.code, label: loc.city, location: loc.country, x, y, tone: 'positive', kind, isActive };
+    return { stopId: id, code: loc.code, label: `${loc.code} · ${loc.city}`, location: loc.country, x, y, tone: 'positive', kind, isActive };
   }
 }

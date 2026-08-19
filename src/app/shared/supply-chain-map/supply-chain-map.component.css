@@ -169,6 +169,38 @@
   gap: 6px;
 }
 
+.map-mode-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-card);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+.map-mode-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.map-mode-legend__swatch {
+  width: 20px;
+  height: 4px;
+  flex: 0 0 auto;
+  overflow: visible;
+}
+.map-mode-legend__swatch .map-route {
+  stroke-width: 1.6;
+  opacity: 1;
+}
+
 .map-ctrl-btn {
   width: 30px;
   height: 30px;

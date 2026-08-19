@@ -292,7 +292,7 @@ export class LaneWorkspaceStore {
     return stops.map((stop, index) => {
       const coordinates = this.resolveMapCoordinates(stop, index, stops.length);
       return {
-        stopId: stop.id, code: stop.code, label: stop.name, location: stop.location,
+        stopId: stop.id, code: stop.code, label: stop.code ? `${stop.code} · ${stop.name}` : stop.name, location: stop.location,
         x: coordinates.x, y: coordinates.y, tone: stop.riskTone,
         kind: index === 0 ? 'start' as const : index === stops.length - 1 ? 'destination' as const : 'waypoint' as const,
         isActive: stop.id === highlightedId,

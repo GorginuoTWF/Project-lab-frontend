@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { MAP_VIEWBOX_HEIGHT, MAP_VIEWBOX_WIDTH, GEO_COORDINATE_LOOKUP } from './demo-data';
+import { LOGISTICS_LOCATIONS, MAP_VIEWBOX_HEIGHT, MAP_VIEWBOX_WIDTH, GEO_COORDINATE_LOOKUP } from './demo-data';
 import {
   GeoCoordinate,
   GeoJsonFeatureCollection,
@@ -20,8 +20,20 @@ export function projectCoordinate(coordinate: GeoCoordinate): { x: number; y: nu
   return { x: Number(x.toFixed(2)), y: Number(y.toFixed(2)) };
 }
 
-/** Looks up a known coordinate for a stop by matching its code/name/location/facility against curated keywords. */
+/**
+ * Looks up a known coordinate for a stop. Tries an exact code match against
+ * LOGISTICS_LOCATIONS first — this is the same catalog the builder's site
+ * picker assigns `stop.code` from (see lane-workspace.store.ts's
+ * `originCode`/`cpCode`/`destCode`), so it is exact and unambiguous rather
+ * than a substring guess. GEO_COORDINATE_LOOKUP's keyword table is a
+ * fallback for demo-fixture stops whose codes (e.g. 'bru-wh', 'jfk-hub')
+ * are facility-level identifiers with no LOGISTICS_LOCATIONS entry at all.
+ */
 export function resolveGeoCoordinate(stop: LaneStop): GeoCoordinate | null {
+  const codeMatch = LOGISTICS_LOCATIONS.find((location) => location.code.toLowerCase() === stop.code.toLowerCase());
+  if (codeMatch) {
+    return { latitude: codeMatch.lat, longitude: codeMatch.lon };
+  }
   const normalized = `${stop.code} ${stop.name} ${stop.location} ${stop.facility}`.toLowerCase();
   const match = GEO_COORDINATE_LOOKUP.find((entry) => entry.keywords.some((keyword) => normalized.includes(keyword)));
   return match?.coordinate ?? null;

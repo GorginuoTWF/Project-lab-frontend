@@ -66,4 +66,17 @@
     <button type="button" class="map-ctrl-btn" (click)="zoomOut()" title="Zoom out">−</button>
     <button type="button" class="map-ctrl-btn map-ctrl-btn--fit" (click)="fitNow()" title="Fit route">⊙</button>
   </div>
+  <!-- Блок 3 (round 2): line-style legend — only shown when the caller
+       supplied per-leg segments (so dash pattern actually varies by mode);
+       the builder's pre-commit preview has no per-leg styling yet, so it
+       stays hidden there rather than showing a legend for lines that are
+       all the same style. -->
+  <div class="map-mode-legend" *ngIf="routeModeLegend().length">
+    <span *ngFor="let entry of routeModeLegend()" class="map-mode-legend__item">
+      <svg class="map-mode-legend__swatch" viewBox="0 0 20 4" aria-hidden="true">
+        <line x1="0" y1="2" x2="20" y2="2" [ngClass]="entry.modeClass" class="map-route" />
+      </svg>
+      {{ entry.label }}
+    </span>
+  </div>
 </div>
