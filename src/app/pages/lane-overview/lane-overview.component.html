@@ -237,7 +237,7 @@
     <article class="timeline-card" [class.timeline-card--focus]="store.highlightedOverviewStopId() === stop.id" [class.timeline-card--alert]="stop.riskTone !== 'positive'">
       <div class="timeline-card__header">
         <div class="timeline-card__title-block">
-          <span class="timeline-card__icon" [title]="'Stop code: ' + stop.code">{{ stop.code.slice(0, 2) }}</span>
+          <span class="timeline-card__icon" [title]="'Stop code: ' + stop.code">{{ stop.code }}</span>
           <div><h2>{{ stop.name }}</h2><p>{{ stop.location }}</p></div>
         </div>
         <div class="timeline-card__risk-badge">

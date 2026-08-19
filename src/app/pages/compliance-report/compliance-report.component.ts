@@ -19,12 +19,16 @@ import {
   LaneAssessmentSummary,
 } from '../../core/compliance-risk.service';
 import { SessionStore } from '../../core/session.store';
+import { formatLeadTime } from '../../core/lane-format.util';
 
+// Блок 1 (round 2): planned_departure_date is nullable server-side and the
+// builder never sends it anymore — dropped from this interface rather than
+// kept as a dead/always-null field. See lane-picker-row's own removal of
+// the "Departs ..." caption that used to read it.
 interface BackendLane {
   id: number;
   owner_id: number;
   product_id: number | null;
-  planned_departure_date: string;
 }
 
 interface MatrixColumn {
@@ -106,6 +110,7 @@ export class ComplianceReportPageComponent {
   readonly statusLabel = STATUS_LABEL;
   readonly statusIcon = STATUS_ICON;
   readonly secondaryStatuses: ComplianceStatus[] = ['valid', 'expiring_soon', 'expired', 'not_held'];
+  readonly formatLeadTime = formatLeadTime;
 
   readonly laneId = signal<number | null>(null);
   readonly lanes = signal<BackendLane[]>([]);

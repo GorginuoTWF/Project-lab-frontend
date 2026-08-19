@@ -32,7 +32,6 @@
   <div class="lane-picker-list" *ngIf="lanes().length">
     <button type="button" class="lane-picker-row" *ngFor="let lane of lanes()" (click)="openLane(lane.id)">
       <span class="lane-picker-row__id">Lane #{{ lane.id }}</span>
-      <span class="lane-picker-row__meta">Departs {{ lane.planned_departure_date }}</span>
       <span class="lane-picker-row__meta">{{ lane.product_id ? 'Product #' + lane.product_id : 'No product assigned' }}</span>
       <span class="lane-picker-row__arrow">→</span>
     </button>
@@ -206,7 +205,7 @@
               <td class="compliance-matrix__stop">#{{ row.leg.from_stop_sequence }} → #{{ row.leg.to_stop_sequence }}</td>
               <td class="compliance-matrix__company">{{ row.leg.carrier_company_name || 'Not assigned' }}</td>
               <td>{{ row.leg.transport_mode || '—' }}</td>
-              <td>{{ row.leg.expected_duration_hours !== null ? row.leg.expected_duration_hours + 'h' : 'Not set' }}</td>
+              <td>{{ row.leg.expected_duration_hours !== null ? formatLeadTime(row.leg.expected_duration_hours + '') : 'Not set' }}</td>
               <td *ngFor="let column of legColumns()">
                 <ng-container *ngIf="legCellFor(row, column) as cell; else legCellNotApplicable">
                   <button type="button" class="matrix-cell-trigger" (click)="selectLegCell(cell)">
