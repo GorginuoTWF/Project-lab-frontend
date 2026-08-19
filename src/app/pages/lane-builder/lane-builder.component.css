@@ -549,6 +549,83 @@
   margin-top: 10px;
 }
 
+.compliance-evaluate-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.compliance-evaluate-row .compliance-evaluate-btn {
+  margin-top: 0;
+}
+
+/* Блок 4 (round 2): the written whole-lane Risk Analysis report panel. */
+.risk-analysis-panel {
+  margin-top: 14px;
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+}
+.risk-analysis-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.risk-analysis-panel__header h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.risk-analysis-panel__meta {
+  margin: 4px 0 0;
+  font-size: 0.76rem;
+  color: var(--text-faint);
+}
+.risk-analysis-panel__deciding {
+  margin: 10px 0;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+.risk-analysis-panel h4 {
+  margin: 16px 0 6px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-faint);
+}
+.risk-analysis-panel__empty {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-faint);
+}
+.risk-analysis-panel__list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.risk-analysis-panel__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+.risk-analysis-panel__table th,
+.risk-analysis-panel__table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.risk-analysis-panel__table th {
+  color: var(--text-faint);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.68rem;
+  letter-spacing: 0.05em;
+}
+
 .compliance-requirements-panel {
   margin-bottom: 16px;
   padding: 14px 16px;

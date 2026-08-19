@@ -1,7 +1,8 @@
 # Risk explainability model
 
-Documents `risk-explanation.service.ts` and the `risk-explanation` component (Блок 3 of
-the risk-explainability branch). This is a **frontend-only** document about a
+Documents `risk-explanation.service.ts`/`risk-explanation` component (Блок 3) and
+`lane-risk-analysis.service.ts`/the Risk Analysis panel (Блок 4, round 2 — see its own
+section near the bottom of this file). This is a **frontend-only** document about a
 **frontend-only** layer — it does not replace, restate, or override the backend's own
 `docs/COMPLIANCE_RISK.md` (`Project-lab-backend` repo), which documents
 `compliance/engine.go`'s server-side rules in full. This file cross-references that
@@ -148,3 +149,51 @@ that's ever proposed.
   can infer from data it's never given. Left as a known, disclosed gap rather than
   quietly claimed as done; the UI-level warning at entry time is real and shipped, the
   formal coverage/NotEvaluatedItem wiring is not.
+
+## The written Risk Analysis report (Блок 4, round 2)
+
+`lane-risk-analysis.service.ts`'s `buildLaneRiskAnalysis` produces one `LaneRiskAnalysis` —
+a whole-lane, whole-route write-up shown in a panel on `Evaluate Compliance` click
+(lane-builder) and exportable as Markdown. It deliberately does two things this file's own
+Блок 3 section says never to do casually — reconciled here explicitly, not glossed over:
+
+- **It produces ONE `laneLevel` spanning both domains.** This is `worseLevel(operational,
+  compliance)` — a MAX over two ALREADY-FINAL, independently-computed ordinal levels (each
+  still built the normal way, via `buildVerdictFromFactors`, one call per domain). It never
+  sums or averages a score across domains, and every row underneath (`blockers`,
+  `stopRows`) still names its own domain (`'Operational' | 'Compliance'`) explicitly. The
+  rule this file states elsewhere — no *displayed chip* may blend the two — is unchanged;
+  this is a written synthesis document answering "what's the bottom line for this lane",
+  a different kind of artifact with a different job.
+- **Origin/destination sites now get a capability-conflict check they never had before.**
+  Found while wiring the report: `checkpointCapabilityConflict` (Блок 2) only ever covered
+  checkpoints; origin/destination sites use the same shared Temperature Control field but
+  had no conflict check at all. Since this round's own grounding screenshot has its
+  conflict on the DESTINATION stop ("dhl office, Brussels"), the report couldn't be correct
+  without `originSiteCapabilityConflict`/`destSiteCapabilityConflict`
+  (`lane-builder.component.ts`) plus their own accepted-exception UI — a real, disclosed
+  Block 2 completion, not scope creep.
+
+**Determinism** (rule 4.5): `buildLaneRiskAnalysis` is a pure function — same
+`LaneRiskAnalysisStopInput[]` + service level + accepted exceptions + timestamp always
+produces the identical report object (`lane-risk-analysis.service.spec.ts`'s own
+determinism test asserts this directly with `toEqual`). No branch of the generator
+hand-writes a sentence for a specific scenario; `decidingSummary` is assembled from
+whichever factors actually won the priority rule, for whatever stops actually triggered
+them.
+
+**Persistence — "saved together with the assessment so it can be compared to a previous
+one".** Deliberately NOT built as separate stored text. The report is a pure function of
+the `ComplianceAssessment` that was just fetched — regenerating it later from that same
+snapshot (`lane_assessments`, already persisted server-side per assessment) always
+reproduces the identical report, by the determinism property above. Storing a redundant
+text copy would only risk drifting out of sync with a future `RULES_VERSION` bump. **What
+this does NOT yet cover, disclosed rather than silently assumed away:** the operational
+half of the report (site-capability conflicts, accepted exceptions) is built from the
+lane-builder's own DRAFT state (`builderOriginLoc`, `checkpointCapabilityConflict`, etc.),
+which is local-only and never sent to the backend — so re-opening a PAST snapshot from
+`compliance-report.component.ts` could only ever regenerate the COMPLIANCE half of the
+report, not the operational half. Wiring the Risk Analysis panel into
+`compliance-report.component.ts`'s snapshot viewer is unstarted work, left as a known gap
+for the same reason the CSV/PDF export gaps were disclosed in earlier rounds rather than
+quietly claimed complete.

@@ -126,6 +126,22 @@
         </select>
         <input *ngIf="originSiteIsCustom()" type="text" [ngModel]="store.routeConfig().originSite" (ngModelChange)="store.updateRouteConfig({ originSite: $event })" autocomplete="off" placeholder="Type a facility name" />
         <span *ngIf="originSiteIsCustom()" class="field-hint field-hint--unset">Unverified site — excluded from evaluation coverage until linked to a real company.</span>
+        <!-- Блок 4 (round 2): origin/destination sites use the same shared
+             Temperature Control field, so they can go incompatible with it
+             exactly like a checkpoint can — same warn-at-selection-time +
+             accepted_exception pattern as the checkpoint panel below. -->
+        <div *ngIf="originSiteCapabilityConflict().conflict && !originAcceptedException()" class="capability-conflict-banner">
+          <p>⚠ {{ originSiteCapabilityConflict().reason }}</p>
+          <div class="capability-conflict-banner__accept">
+            <input type="text" [ngModel]="originExceptionDraftReason()" (ngModelChange)="originExceptionDraftReason.set($event)" placeholder="Reason for accepting this exception..." autocomplete="off" />
+            <button type="button" class="button button--ghost button--sm" [disabled]="!originExceptionDraftReason().trim()" (click)="acceptOriginCapabilityException()">Accept exception</button>
+          </div>
+        </div>
+        <div *ngIf="originAcceptedException() as exception" class="capability-conflict-banner capability-conflict-banner--accepted">
+          <p>✓ Exception accepted: {{ exception.reason }} <span class="capability-conflict-banner__meta">({{ exception.acceptedAt | date: 'yyyy-MM-dd HH:mm' }})</span></p>
+          <button type="button" class="button button--ghost button--sm" (click)="revokeOriginCapabilityException()">Revoke</button>
+        </div>
+        <p *ngIf="originSiteCapabilityConflict().unverified" class="field-hint field-hint--unset">{{ originSiteCapabilityConflict().reason }}</p>
       </label>
       <div class="field autocomplete-field">
         <span class="field__label">Destination Location <span class="field-required">*</span></span>
@@ -156,6 +172,18 @@
         </select>
         <input *ngIf="destSiteIsCustom()" type="text" [ngModel]="store.routeConfig().destinationSite" (ngModelChange)="store.updateRouteConfig({ destinationSite: $event })" autocomplete="off" placeholder="Type a facility name" />
         <span *ngIf="destSiteIsCustom()" class="field-hint field-hint--unset">Unverified site — excluded from evaluation coverage until linked to a real company.</span>
+        <div *ngIf="destSiteCapabilityConflict().conflict && !destAcceptedException()" class="capability-conflict-banner">
+          <p>⚠ {{ destSiteCapabilityConflict().reason }}</p>
+          <div class="capability-conflict-banner__accept">
+            <input type="text" [ngModel]="destExceptionDraftReason()" (ngModelChange)="destExceptionDraftReason.set($event)" placeholder="Reason for accepting this exception..." autocomplete="off" />
+            <button type="button" class="button button--ghost button--sm" [disabled]="!destExceptionDraftReason().trim()" (click)="acceptDestCapabilityException()">Accept exception</button>
+          </div>
+        </div>
+        <div *ngIf="destAcceptedException() as exception" class="capability-conflict-banner capability-conflict-banner--accepted">
+          <p>✓ Exception accepted: {{ exception.reason }} <span class="capability-conflict-banner__meta">({{ exception.acceptedAt | date: 'yyyy-MM-dd HH:mm' }})</span></p>
+          <button type="button" class="button button--ghost button--sm" (click)="revokeDestCapabilityException()">Revoke</button>
+        </div>
+        <p *ngIf="destSiteCapabilityConflict().unverified" class="field-hint field-hint--unset">{{ destSiteCapabilityConflict().reason }}</p>
       </label>
       <label class="field">
         <span>Temperature Control</span>
@@ -530,9 +558,78 @@
         </ng-template>
       </div>
       <p *ngIf="complianceEvaluationError()" class="report-error">{{ complianceEvaluationError() }}</p>
-      <button type="button" class="button button--ghost button--sm compliance-evaluate-btn" [disabled]="isEvaluatingCompliance()" (click)="evaluateCompliance()">
-        {{ isEvaluatingCompliance() ? 'Evaluating…' : (complianceAssessment() ? 'Re-evaluate Compliance' : 'Evaluate Compliance') }}
-      </button>
+      <div class="compliance-evaluate-row">
+        <button type="button" class="button button--ghost button--sm compliance-evaluate-btn" [disabled]="isEvaluatingCompliance()" (click)="evaluateCompliance()">
+          {{ isEvaluatingCompliance() ? 'Evaluating…' : (complianceAssessment() ? 'Re-evaluate Compliance' : 'Evaluate Compliance') }}
+        </button>
+        <button *ngIf="laneRiskAnalysis()" type="button" class="button button--ghost button--sm" (click)="toggleRiskAnalysisPanel()">
+          {{ showRiskAnalysisPanel() ? 'Hide' : 'View' }} Risk Analysis
+        </button>
+      </div>
+
+      <!-- Блок 4 (round 2): the written whole-lane report — deterministic
+           text generated from the SAME data the assessment above just
+           produced (lane-risk-analysis.service.ts), never hand-written per
+           case. Section order matches the task's own required structure:
+           verdict, per-stop table, blockers, not-evaluated, accepted
+           exceptions, ETAs, service-level outcome. -->
+      <div *ngIf="showRiskAnalysisPanel() && laneRiskAnalysis() as analysis" class="risk-analysis-panel">
+        <div class="risk-analysis-panel__header">
+          <h3>Risk Analysis</h3>
+          <span class="status-chip" [class.status-chip--warning]="analysis.laneLevel === 'medium' || analysis.laneLevel === 'insufficient_data'" [class.status-chip--danger]="analysis.laneLevel === 'high' || analysis.laneLevel === 'blocked'">{{ analysis.laneLevel }}</span>
+        </div>
+        <p class="risk-analysis-panel__meta">Generated {{ analysis.generatedAt | date: 'yyyy-MM-dd HH:mm' }} · Rules {{ analysis.rulesVersion }}</p>
+        <p class="risk-analysis-panel__deciding">{{ analysis.decidingSummary }}</p>
+
+        <h4>Per-stop summary</h4>
+        <table class="risk-analysis-panel__table">
+          <thead><tr><th>Stop</th><th>Operational</th><th>Compliance</th><th>Coverage</th><th>Key factor</th></tr></thead>
+          <tbody>
+            <tr *ngFor="let row of analysis.stopRows">
+              <td>{{ row.code ? (row.code + ' · ' + row.name) : row.name }}</td>
+              <td>{{ row.operationalLevel }}</td>
+              <td>{{ row.complianceLevel }}</td>
+              <td>{{ row.complianceCoverage === null ? 'n/a' : (row.complianceCoverage * 100 | number: '1.0-0') + '%' }}</td>
+              <td>{{ row.keyFactor }}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h4>What makes the verdict what it is</h4>
+        <p *ngIf="analysis.blockers.length === 0" class="risk-analysis-panel__empty">No blockers.</p>
+        <ul *ngIf="analysis.blockers.length" class="risk-analysis-panel__list">
+          <li *ngFor="let b of analysis.blockers"><strong>{{ b.domain }}</strong> — {{ b.stopLabel }}: {{ b.explanation }} ({{ b.points }} pts)</li>
+        </ul>
+
+        <h4>What wasn't evaluated</h4>
+        <p *ngIf="analysis.notEvaluated.length === 0" class="risk-analysis-panel__empty">Every stop was evaluated.</p>
+        <ul *ngIf="analysis.notEvaluated.length" class="risk-analysis-panel__list">
+          <li *ngFor="let n of analysis.notEvaluated">{{ n.stopLabel }}: {{ n.reasonText }} — {{ n.formFieldHint }}</li>
+        </ul>
+
+        <h4>Accepted exceptions</h4>
+        <p *ngIf="analysis.acceptedExceptions.length === 0" class="risk-analysis-panel__empty">None.</p>
+        <ul *ngIf="analysis.acceptedExceptions.length" class="risk-analysis-panel__list">
+          <li *ngFor="let e of analysis.acceptedExceptions">{{ e.stopLabel }}: {{ e.reason }} ({{ e.acceptedAt | date: 'yyyy-MM-dd HH:mm' }})</li>
+        </ul>
+
+        <h4>Estimated arrival per stop</h4>
+        <ul class="risk-analysis-panel__list">
+          <li *ngFor="let eta of analysis.etaRows">{{ eta.stopLabel }}: {{ eta.etaLabel }}</li>
+        </ul>
+
+        <h4>Service level outcome</h4>
+        <p class="risk-analysis-panel__deciding">
+          {{ analysis.serviceLevelOutcome.serviceLevel }} —
+          <ng-container *ngIf="analysis.serviceLevelOutcome.totalLeadTimeHours === null">not computable (a lead time is missing on an earlier leg).</ng-container>
+          <ng-container *ngIf="analysis.serviceLevelOutcome.totalLeadTimeHours !== null">
+            {{ analysis.serviceLevelOutcome.totalLeadTimeHours | number: '1.0-1' }}h total —
+            {{ analysis.serviceLevelOutcome.withinServiceLevel ? 'within service level.' : ('exceeds by ' + (analysis.serviceLevelOutcome.overageHours | number: '1.0-1') + 'h.') }}
+          </ng-container>
+        </p>
+
+        <button type="button" class="button button--ghost button--sm" (click)="exportRiskAnalysisMarkdown()">Export as Markdown</button>
+      </div>
     </div>
   </section>
 

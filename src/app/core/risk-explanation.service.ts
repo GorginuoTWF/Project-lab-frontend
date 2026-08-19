@@ -35,7 +35,14 @@ const LEVEL_RANK: Record<RiskVerdictLevel, number> = {
   insufficient_data: 0, // never compared against the others — it's its own branch, see buildVerdictFromFactors
 };
 
-function worseLevel(a: RiskVerdictLevel, b: RiskVerdictLevel): RiskVerdictLevel {
+// Exported for lane-risk-analysis.service.ts's whole-lane report: it needs
+// to combine an already-computed operational lane level and an already-
+// computed compliance lane level into one headline level for the written
+// report. This is a MAX over two independently-final ordinal levels, not a
+// blend of their scores/factors — see that file's own doc comment for why
+// that stays consistent with the "never blend domains" rule this service's
+// own header comment states.
+export function worseLevel(a: RiskVerdictLevel, b: RiskVerdictLevel): RiskVerdictLevel {
   return LEVEL_RANK[a] >= LEVEL_RANK[b] ? a : b;
 }
 
@@ -55,7 +62,7 @@ const COVERAGE_INSUFFICIENT_THRESHOLD = 0.6;
  * never "ok", low coverage means insufficient_data, not low) applies
  * identically at either scope.
  */
-function buildVerdictFromFactors(factors: RiskFactor[], notEvaluated: NotEvaluatedItem[], coverage: number): RiskVerdict {
+export function buildVerdictFromFactors(factors: RiskFactor[], notEvaluated: NotEvaluatedItem[], coverage: number): RiskVerdict {
   const score = Math.round(Math.max(0, Math.min(100, 100 + factors.reduce((sum, f) => sum + f.points, 0))));
 
   if (coverage < COVERAGE_INSUFFICIENT_THRESHOLD) {
@@ -105,7 +112,7 @@ const COMPLIANCE_POINTS: Record<ComplianceStatus, number> = {
   unknown: -15,
 };
 
-function complianceCellFactor(cell: ComplianceCell, scope: 'stop' | 'leg', refId: string): RiskFactor {
+export function complianceCellFactor(cell: ComplianceCell, scope: 'stop' | 'leg', refId: string): RiskFactor {
   return {
     id: `compliance:${cell.certification_type_id}:${scope}:${refId}`,
     label: cell.certification_name || cell.certification_code,

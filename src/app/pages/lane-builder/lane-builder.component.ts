@@ -6,9 +6,10 @@ import { GeoLookupService } from '../../core/geo-lookup.service';
 import { computeComplianceStopSequences, createLaneDraft, parseDurationHrs } from '../../core/lane-format.util';
 import { projectCoordinate } from '../../core/map-geometry.service';
 import { CreateLaneInput, LaneWorkspaceStore } from '../../core/lane-workspace.store';
-import { BuilderCheckpoint, BuilderMode, BuilderSegment, LaneMapPoint, LogisticsLocation, MapHub } from '../../core/models';
+import { BuilderCheckpoint, BuilderMode, BuilderSegment, LaneMapPoint, LaneRiskAnalysis, LaneRiskAnalysisException, LogisticsLocation, MapHub } from '../../core/models';
 import { estimateRouteFromLocations, formatEstimatedDistanceKm, formatEstimatedDurationHours, RouteEstimate } from '../../core/route-estimate.util';
 import { CapabilityConflict, checkTemperatureCapabilityConflict, deriveCertificationRequirement, storageTypeForSite } from '../../core/site-attributes.util';
+import { LaneRiskAnalysisStopInput, buildLaneRiskAnalysis, renderLaneRiskAnalysisMarkdown } from '../../core/lane-risk-analysis.service';
 import {
   BackendCertificationType,
   BackendCompany,
@@ -463,6 +464,26 @@ export class LaneBuilderPageComponent {
     return checkTemperatureCapabilityConflict(siteLabel, capability, checkpoint.temperature);
   }
 
+  // Блок 4 (round 2): found while building the Risk Analysis report — only
+  // checkpoints ever got a capability-conflict check (above); origin and
+  // destination sites never did, even though they use the SAME shared
+  // Temperature Control field (routeConfig().temperature) and the exact
+  // screenshot this round is grounded in has its conflict on the
+  // DESTINATION stop ("dhl office, Brussels"), not a checkpoint. Same
+  // pattern, reused rather than re-derived.
+  originSiteCapabilityConflict(): CapabilityConflict {
+    const loc = this.builderOriginLoc();
+    if (!loc) return { conflict: false, unverified: false, reason: null };
+    const siteLabel = `${loc.city} (${loc.code})`;
+    return checkTemperatureCapabilityConflict(siteLabel, storageTypeForSite(loc.code), this.store.routeConfig().temperature);
+  }
+  destSiteCapabilityConflict(): CapabilityConflict {
+    const loc = this.builderDestLoc();
+    if (!loc) return { conflict: false, unverified: false, reason: null };
+    const siteLabel = `${loc.city} (${loc.code})`;
+    return checkTemperatureCapabilityConflict(siteLabel, storageTypeForSite(loc.code), this.store.routeConfig().temperature);
+  }
+
   // Keyed by checkpoint id (stable across reorders/re-renders within this
   // browser session — not persisted past it, since this whole builder
   // draft is itself local/unsaved state until Evaluate Compliance).
@@ -507,6 +528,32 @@ export class LaneBuilderPageComponent {
       next.delete(checkpoint.id);
       return next;
     });
+  }
+
+  // Блок 4 (round 2): origin/destination counterpart to the checkpoint
+  // accepted_exception workflow above — only one origin and one
+  // destination per lane, so a plain nullable signal each rather than a
+  // Map keyed by checkpoint id.
+  readonly originAcceptedException = signal<{ reason: string; acceptedAt: string } | null>(null);
+  readonly destAcceptedException = signal<{ reason: string; acceptedAt: string } | null>(null);
+  readonly originExceptionDraftReason = signal('');
+  readonly destExceptionDraftReason = signal('');
+
+  acceptOriginCapabilityException(): void {
+    const reason = this.originExceptionDraftReason().trim();
+    if (!reason) return;
+    this.originAcceptedException.set({ reason, acceptedAt: new Date().toISOString() });
+  }
+  revokeOriginCapabilityException(): void {
+    this.originAcceptedException.set(null);
+  }
+  acceptDestCapabilityException(): void {
+    const reason = this.destExceptionDraftReason().trim();
+    if (!reason) return;
+    this.destAcceptedException.set({ reason, acceptedAt: new Date().toISOString() });
+  }
+  revokeDestCapabilityException(): void {
+    this.destAcceptedException.set(null);
   }
 
   updateCheckpointCompany(idx: number, companyId: number | null): void {
@@ -600,11 +647,98 @@ export class LaneBuilderPageComponent {
 
       const assessment = await this.complianceRisk.getLaneRiskAssessment(laneId);
       this.complianceAssessment.set(assessment);
+      this.laneRiskAnalysis.set(buildLaneRiskAnalysis(
+        this.buildRiskAnalysisStopInputs(),
+        this.store.routeConfig().serviceLevel,
+        this.collectAcceptedExceptions(),
+        new Date(),
+      ));
     } catch {
       this.complianceEvaluationError.set('Could not reach the compliance backend. Is it running?');
     } finally {
       this.isEvaluatingCompliance.set(false);
     }
+  }
+
+  // ── Блок 4 (round 2): the written Risk Analysis report ──────────────────
+  // Built once, right after a fresh assessment comes back, from the SAME
+  // data that just produced it — see lane-risk-analysis.service.ts for why
+  // this stays deterministic (same inputs -> same report, never hand-typed
+  // per case).
+  readonly laneRiskAnalysis = signal<LaneRiskAnalysis | null>(null);
+  readonly showRiskAnalysisPanel = signal(false);
+
+  private buildRiskAnalysisStopInputs(): LaneRiskAnalysisStopInput[] {
+    const segments = this.builderSegments();
+    const checkpoints = this.builderCheckpoints();
+    const originLoc = this.builderOriginLoc();
+    const destLoc = this.builderDestLoc();
+
+    const stops: LaneRiskAnalysisStopInput[] = [];
+    stops.push({
+      slotKey: 'origin',
+      code: originLoc?.code ?? '',
+      name: originLoc?.city ?? this.originQuery() ?? 'Origin',
+      companyLinked: this.builderOriginCompanyId() !== null,
+      leadTimeHoursToHere: null,
+      capabilityConflict: this.originSiteCapabilityConflict(),
+      acceptedException: this.originAcceptedException(),
+      cells: this.complianceCellsForStop('origin'),
+    });
+    checkpoints.forEach((cp, i) => {
+      stops.push({
+        slotKey: `checkpoint-${i}`,
+        code: cp.location?.code ?? '',
+        name: cp.location?.city ?? cp.query ?? `Checkpoint ${i + 1}`,
+        companyLinked: cp.companyId !== null,
+        leadTimeHoursToHere: parseDurationHrs(segments[i]?.durationHrs ?? ''),
+        capabilityConflict: this.checkpointCapabilityConflict(i),
+        acceptedException: this.checkpointAcceptedException(i),
+        cells: this.complianceCellsForStop(i),
+      });
+    });
+    stops.push({
+      slotKey: 'destination',
+      code: destLoc?.code ?? '',
+      name: destLoc?.city ?? this.destQuery() ?? 'Destination',
+      companyLinked: this.builderDestCompanyId() !== null,
+      leadTimeHoursToHere: parseDurationHrs(segments[checkpoints.length]?.durationHrs ?? ''),
+      capabilityConflict: this.destSiteCapabilityConflict(),
+      acceptedException: this.destAcceptedException(),
+      cells: this.complianceCellsForStop('destination'),
+    });
+    return stops;
+  }
+
+  private collectAcceptedExceptions(): LaneRiskAnalysisException[] {
+    const exceptions: LaneRiskAnalysisException[] = [];
+    const origin = this.originAcceptedException();
+    if (origin) exceptions.push({ stopLabel: this.getOriginLabel(), reason: origin.reason, acceptedAt: origin.acceptedAt });
+    this.builderCheckpoints().forEach((cp, i) => {
+      const exception = this.checkpointAcceptedException(i);
+      if (exception) exceptions.push({ stopLabel: cp.location?.city ?? cp.query ?? `Checkpoint ${i + 1}`, reason: exception.reason, acceptedAt: exception.acceptedAt });
+    });
+    const dest = this.destAcceptedException();
+    if (dest) exceptions.push({ stopLabel: this.getDestLabel(), reason: dest.reason, acceptedAt: dest.acceptedAt });
+    return exceptions;
+  }
+
+  toggleRiskAnalysisPanel(): void {
+    this.showRiskAnalysisPanel.update((v) => !v);
+  }
+
+  exportRiskAnalysisMarkdown(): void {
+    const analysis = this.laneRiskAnalysis();
+    if (!analysis) return;
+    const laneLabel = `${this.getOriginLabel()} → ${this.getDestLabel()}`;
+    const markdown = renderLaneRiskAnalysisMarkdown(analysis, laneLabel);
+    const blob = new Blob([markdown], { type: 'text/markdown' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `risk-analysis-${this.builderComplianceLaneId() ?? 'draft'}.md`;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   /**

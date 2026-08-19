@@ -398,6 +398,72 @@ export interface RiskVerdict {
   notEvaluated: NotEvaluatedItem[];
 }
 
+// Блок 4 (round 2): the written, whole-lane "Risk Analysis" report produced
+// on Evaluate Compliance click — see lane-risk-analysis.service.ts. Unlike
+// RiskVerdict (kept strictly single-domain, per rule 3.2.5), this is a
+// deliberate, disclosed synthesis: laneLevel is the WORSE of the
+// independently-computed operational and compliance lane-level verdicts
+// (a max over two already-final ordinal levels, not a blended score) —
+// exactly so a written "bottom line for this lane" question has one
+// answer, while every row underneath still names its own domain.
+export interface LaneRiskAnalysisStopRow {
+  slotKey: string;
+  code: string;
+  name: string;
+  operationalLevel: RiskVerdictLevel;
+  complianceLevel: RiskVerdictLevel;
+  keyFactor: string;
+  complianceCoverage: number | null; // null = this stop has no compliance data at all (no company linked, or lane never evaluated)
+}
+
+export interface LaneRiskAnalysisBlockerRow {
+  domain: 'Operational' | 'Compliance';
+  stopLabel: string;
+  label: string;
+  explanation: string;
+  points: number;
+}
+
+export interface LaneRiskAnalysisNotEvaluatedRow {
+  stopLabel: string;
+  reason: NotEvaluatedReason;
+  reasonText: string;
+  formFieldHint: string;
+}
+
+export interface LaneRiskAnalysisException {
+  stopLabel: string;
+  reason: string;
+  acceptedAt: string;
+}
+
+export interface LaneRiskAnalysisEtaRow {
+  stopLabel: string;
+  etaHoursFromAssessment: number | null;
+  etaLabel: string;
+}
+
+export interface LaneRiskAnalysisServiceLevelOutcome {
+  serviceLevel: string;
+  serviceLevelHours: number | null;
+  totalLeadTimeHours: number | null;
+  withinServiceLevel: boolean | null;
+  overageHours: number | null;
+}
+
+export interface LaneRiskAnalysis {
+  generatedAt: string;
+  rulesVersion: string;
+  laneLevel: RiskVerdictLevel;
+  decidingSummary: string;
+  stopRows: LaneRiskAnalysisStopRow[];
+  blockers: LaneRiskAnalysisBlockerRow[];
+  notEvaluated: LaneRiskAnalysisNotEvaluatedRow[];
+  acceptedExceptions: LaneRiskAnalysisException[];
+  etaRows: LaneRiskAnalysisEtaRow[];
+  serviceLevelOutcome: LaneRiskAnalysisServiceLevelOutcome;
+}
+
 export interface ComparisonBar {
   metric: string;
   primaryValue: number;
