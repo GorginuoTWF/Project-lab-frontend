@@ -160,7 +160,15 @@
   <article class="panel-card route-inspector">
     <div class="panel-card__header">
       <div><p class="panel-card__eyebrow">Selected Checkpoint</p><h2>{{ store.selectedStop()?.name }}</h2></div>
-      <span class="status-chip" [class.status-chip--warning]="store.selectedStop()?.riskTone === 'warning'" [class.status-chip--danger]="store.selectedStop()?.riskTone === 'negative'">{{ store.selectedStop()?.riskTag }}</span>
+      <button
+        *ngIf="store.selectedStop() as selStop"
+        type="button"
+        class="status-chip status-chip--clickable"
+        [class.status-chip--warning]="selStop.riskTone === 'warning'"
+        [class.status-chip--danger]="selStop.riskTone === 'negative'"
+        title="Click for the full explanation"
+        (click)="openOperationalExplanation(selStop)"
+      >{{ selStop.riskTag }}</button>
     </div>
     <p class="route-inspector__summary">{{ store.selectedStop()?.summary }}</p>
     <div class="route-inspector__stats">

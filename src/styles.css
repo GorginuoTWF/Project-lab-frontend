@@ -371,6 +371,17 @@ a {
   background: var(--warn-bg);
   color: var(--warn);
 }
+/* Блок 4 (round 2): moved here from lane-overview.component.css so every
+   page's risk chip-turned-button (lane-overview, lane-editor) gets the same
+   reset without duplicating the rule per component. */
+.status-chip--clickable {
+  border: none;
+  cursor: pointer;
+  font: inherit;
+}
+.status-chip--clickable:hover {
+  filter: brightness(1.15);
+}
 .status-chip--danger {
   background: var(--danger-bg);
   color: var(--danger);

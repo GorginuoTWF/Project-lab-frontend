@@ -158,7 +158,14 @@
             <div><h2>{{ stop.name }}</h2><p>{{ stop.location }}</p></div>
           </div>
           <div class="timeline-card__header-right">
-            <span class="status-chip" [class.status-chip--warning]="stop.riskTone === 'warning'" [class.status-chip--danger]="stop.riskTone === 'negative'">{{ stop.riskTag }}</span>
+            <button
+              type="button"
+              class="status-chip status-chip--clickable"
+              [class.status-chip--warning]="stop.riskTone === 'warning'"
+              [class.status-chip--danger]="stop.riskTone === 'negative'"
+              title="Click for the full explanation"
+              (click)="openOperationalExplanation(stop)"
+            >{{ stop.riskTag }}</button>
             <div class="card-actions">
               <button type="button" class="table-action-btn" (click)="editStop(stop)">Edit</button>
               <button type="button" class="table-action-btn table-action-btn--danger" (click)="deleteStop(stop.id)">Delete</button>
@@ -228,3 +235,10 @@
     </div>
   </article>
 </section>
+
+<app-risk-explanation
+  *ngIf="openRiskExplanation() as explanation"
+  [verdict]="explanation.verdict"
+  [domainLabel]="explanation.domainLabel"
+  (close)="closeRiskExplanation()"
+/>

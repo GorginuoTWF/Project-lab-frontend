@@ -13,9 +13,12 @@ import {
   parseDurationHrs,
 } from '../../core/lane-format.util';
 import { LaneWorkspaceStore } from '../../core/lane-workspace.store';
-import { LaneStop, LaneStopDraft, LaneVariantId } from '../../core/models';
+import { LaneStop, LaneStopDraft, LaneVariantId, RiskVerdict } from '../../core/models';
 import { BackendCompany, ComplianceRiskService } from '../../core/compliance-risk.service';
+import { buildStopOperationalVerdict } from '../../core/risk-explanation.service';
+import { isControlledSubstanceText } from '../../core/site-attributes.util';
 import { SupplyChainMapComponent } from '../../shared/supply-chain-map/supply-chain-map.component';
+import { RiskExplanationComponent } from '../../shared/risk-explanation/risk-explanation.component';
 import { TransportIconComponent } from '../../shared/transport-icon/transport-icon.component';
 
 interface EditorProps {
@@ -28,7 +31,7 @@ interface EditorProps {
 @Component({
   selector: 'app-lane-editor-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, SupplyChainMapComponent, TransportIconComponent],
+  imports: [CommonModule, FormsModule, SupplyChainMapComponent, TransportIconComponent, RiskExplanationComponent],
   templateUrl: './lane-editor.component.html',
   styleUrls: ['./lane-editor.component.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -79,6 +82,28 @@ export class LaneEditorPageComponent {
   });
 
   readonly scheduleEntries = computed(() => buildScheduleEntries(this.store.activeLaneStops()));
+
+  // Блок 4 (round 2): the stop card's risk chip used to render stop.riskTag
+  // as plain text with no way to see why — same shared risk-explanation
+  // panel lane-overview.component.ts uses, wired the same way (operational
+  // domain only; this page has no compliance-cell fetch, so there is no
+  // compliance verdict to build here).
+  readonly openRiskExplanation = signal<{ verdict: RiskVerdict; domainLabel: string } | null>(null);
+
+  stopOperationalVerdict(stop: LaneStop): RiskVerdict {
+    const lane = this.store.activeLane();
+    const requiresControlledSubstanceHandling =
+      isControlledSubstanceText(lane?.title) || isControlledSubstanceText(lane?.label) || isControlledSubstanceText(lane?.summary);
+    return buildStopOperationalVerdict(stop, requiresControlledSubstanceHandling);
+  }
+
+  openOperationalExplanation(stop: LaneStop): void {
+    this.openRiskExplanation.set({ verdict: this.stopOperationalVerdict(stop), domainLabel: 'Operational risk' });
+  }
+
+  closeRiskExplanation(): void {
+    this.openRiskExplanation.set(null);
+  }
 
   constructor() {
     this.loadEditorProps();

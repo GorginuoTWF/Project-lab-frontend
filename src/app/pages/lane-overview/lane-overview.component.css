@@ -509,17 +509,6 @@
   color: var(--text-faint);
 }
 
-/* Блок 3: the risk chip is now a real button opening risk-explanation —
-   reset default <button> chrome so it still reads as the same chip. */
-.status-chip--clickable {
-  border: none;
-  cursor: pointer;
-  font: inherit;
-}
-.status-chip--clickable:hover {
-  filter: brightness(1.15);
-}
-
 .timeline-card__cert-cell {
   display: flex;
   flex-direction: column;
