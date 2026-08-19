@@ -104,8 +104,12 @@
     <div *ngIf="report.summary.no_requirements" class="empty-state">
       <p class="empty-state-text">
         <span class="status-chip status-chip--valid">✓ Certificates not required</span>
-        This lane's product has no certification requirements on file — there is nothing to
-        check for any stop or leg, which is different from an unresolved gap.
+        This lane's <strong>product</strong> has no certification requirements on file — there
+        is nothing to check for any stop or leg, which is different from an unresolved gap.
+        This is independent of REQUIRED HANDLING/temperature: certification requirements come
+        from the selected product's own catalog entry, not from the shipment's temperature
+        setting, so a cold-chain shipment can still show this if its product genuinely has no
+        requirements on file.
       </p>
     </div>
 

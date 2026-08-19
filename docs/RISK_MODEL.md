@@ -132,3 +132,19 @@ that's ever proposed.
   weight by how many certificates were required at that stop. A stop with 1 of 5 required
   certs `unknown` counts the same as a stop with 5 of 5 `unknown` for coverage purposes
   (though both still individually surface every unknown cert as its own factor).
+- **`unverified_site` and `company_not_linked` are not yet `NotEvaluatedItem` entries**
+  (Блок 2, round 2). `lane-builder.component.html`'s custom-site fallback input shows an
+  inline "Unverified site — excluded from evaluation coverage until linked to a real
+  company" hint at entry time, and `checkTemperatureCapabilityConflict`
+  (`site-attributes.util.ts`) already refuses to claim compatibility for an `unspecified`
+  site capability. But neither of those facts is threaded through to
+  `buildStopComplianceVerdict`/`buildStopOperationalVerdict` as an actual
+  `NotEvaluatedItem` with `coverage` reduced — a stop with a free-text/unverified site or a
+  literal `COMPANY: TBD` facility name can still show a normal-looking `RiskVerdict` with
+  full coverage today. Doing this properly needs `LaneStop`/`ComplianceCell` to carry
+  whether the site behind them is catalog-linked or free-text, which isn't part of either
+  wire shape yet — that's backend-adjacent plumbing (a `company_id IS NULL` /
+  `unverified_site` flag on the assessed stop), not something `risk-explanation.service.ts`
+  can infer from data it's never given. Left as a known, disclosed gap rather than
+  quietly claimed as done; the UI-level warning at entry time is real and shipped, the
+  formal coverage/NotEvaluatedItem wiring is not.

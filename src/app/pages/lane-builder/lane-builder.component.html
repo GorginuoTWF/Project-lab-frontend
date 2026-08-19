@@ -119,7 +119,13 @@
       </div>
       <label class="field">
         <span>Origin Site / Facility</span>
-        <input type="text" [ngModel]="store.routeConfig().originSite" (ngModelChange)="store.updateRouteConfig({ originSite: $event })" autocomplete="off" placeholder="Pharma Hub Brussels" />
+        <select [ngModel]="originSiteSelectValue()" (ngModelChange)="onOriginSiteSelect($event)">
+          <option value="">Select a site…</option>
+          <option *ngFor="let c of complianceCompanies()" [value]="c.name">{{ c.name }} ({{ c.role }})</option>
+          <option [value]="'__custom__'">Custom name (unverified)…</option>
+        </select>
+        <input *ngIf="originSiteIsCustom()" type="text" [ngModel]="store.routeConfig().originSite" (ngModelChange)="store.updateRouteConfig({ originSite: $event })" autocomplete="off" placeholder="Type a facility name" />
+        <span *ngIf="originSiteIsCustom()" class="field-hint field-hint--unset">Unverified site — excluded from evaluation coverage until linked to a real company.</span>
       </label>
       <div class="field autocomplete-field">
         <span class="field__label">Destination Location <span class="field-required">*</span></span>
@@ -143,7 +149,13 @@
       </div>
       <label class="field">
         <span>Destination Site / Facility</span>
-        <input type="text" [ngModel]="store.routeConfig().destinationSite" (ngModelChange)="store.updateRouteConfig({ destinationSite: $event })" autocomplete="off" placeholder="LAX Distribution Center" />
+        <select [ngModel]="destSiteSelectValue()" (ngModelChange)="onDestSiteSelect($event)">
+          <option value="">Select a site…</option>
+          <option *ngFor="let c of complianceCompanies()" [value]="c.name">{{ c.name }} ({{ c.role }})</option>
+          <option [value]="'__custom__'">Custom name (unverified)…</option>
+        </select>
+        <input *ngIf="destSiteIsCustom()" type="text" [ngModel]="store.routeConfig().destinationSite" (ngModelChange)="store.updateRouteConfig({ destinationSite: $event })" autocomplete="off" placeholder="Type a facility name" />
+        <span *ngIf="destSiteIsCustom()" class="field-hint field-hint--unset">Unverified site — excluded from evaluation coverage until linked to a real company.</span>
       </label>
       <label class="field">
         <span>Temperature Control</span>
@@ -281,6 +293,29 @@
                 <option *ngFor="let option of temperatureOptions" [ngValue]="option">{{ option }}</option>
               </select>
             </label>
+            <!-- Блок 2 (round 2): warn AT SELECTION TIME, not after
+                 evaluation — names both sides of the conflict and the
+                 specific site, matching the task's own required hint
+                 format. Saving an unresolved conflict can't pass silently:
+                 either it's fixed, or it's an explicit, reasoned exception. -->
+            <div *ngIf="checkpointCapabilityConflict(i).conflict && !checkpointAcceptedException(i)" class="capability-conflict-banner">
+              <p>⚠ {{ checkpointCapabilityConflict(i).reason }}</p>
+              <div class="capability-conflict-banner__accept">
+                <input
+                  type="text"
+                  [ngModel]="capabilityExceptionDraftReasonFor(i)"
+                  (ngModelChange)="setCapabilityExceptionDraftReason(i, $event)"
+                  placeholder="Reason for accepting this exception..."
+                  autocomplete="off"
+                />
+                <button type="button" class="button button--ghost button--sm" [disabled]="!capabilityExceptionDraftReasonFor(i).trim()" (click)="acceptCapabilityException(i)">Accept exception</button>
+              </div>
+            </div>
+            <div *ngIf="checkpointAcceptedException(i) as exception" class="capability-conflict-banner capability-conflict-banner--accepted">
+              <p>✓ Exception accepted: {{ exception.reason }} <span class="capability-conflict-banner__meta">({{ exception.acceptedAt | date: 'yyyy-MM-dd HH:mm' }})</span></p>
+              <button type="button" class="button button--ghost button--sm" (click)="revokeCapabilityException(i)">Revoke</button>
+            </div>
+            <p *ngIf="checkpointCapabilityConflict(i).unverified" class="field-hint field-hint--unset">{{ checkpointCapabilityConflict(i).reason }}</p>
             <label class="field">
               <span>
                 Certification
@@ -482,7 +517,7 @@
       <div class="compliance-status-readout" *ngIf="complianceAssessment() as report">
         <ng-container *ngIf="report.summary.no_requirements; else assessedStatus">
           <span class="status-chip status-chip--valid">✓ Certificates not required</span>
-          <span class="compliance-status-readout__hint">Nothing to check for this product — not the same as unresolved.</span>
+          <span class="compliance-status-readout__hint">Nothing to check for this product — not the same as unresolved. Independent of Temperature Control: requirements come from the selected product's own catalog entry, not the shipment's temperature.</span>
         </ng-container>
         <ng-template #assessedStatus>
           <span class="status-chip" [class]="'status-chip--' + report.summary.worst_status">

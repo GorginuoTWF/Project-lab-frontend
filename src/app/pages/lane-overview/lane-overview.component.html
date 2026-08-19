@@ -246,10 +246,10 @@
       </div>
       <div class="timeline-card__details">
         <div><span>Mode</span><strong>{{ stop.type }}</strong></div>
-        <div><span>Temp</span><strong>{{ stop.temperature }}</strong></div>
+        <div title="What this cargo needs at this stop."><span>Required Handling</span><strong>{{ stop.temperature }}</strong></div>
         <div><span>Lead Time</span><strong>{{ formatLeadTime(stop.leadTime) }}</strong></div>
-        <div title="Deterministic demo attribute (site-attributes.util.ts) — same stop id always yields the same storage type; not fetched from any real site record.">
-          <span>Storage</span><strong>{{ storageTypeLabel(stop) }}</strong>
+        <div title="What this site actually has (deterministic demo attribute, site-attributes.util.ts — same stop id always yields the same storage type; not fetched from any real site record).">
+          <span>Site Capability</span><strong>{{ storageTypeLabel(stop) }}</strong>
         </div>
         <div class="timeline-card__cert-cell">
           <span>Certifications<button *ngIf="stopComplianceState(stop).kind === 'assessed'" type="button" class="cert-explain-btn" title="Explain compliance risk for this stop" (click)="openComplianceExplanation(stop)">?</button></span>

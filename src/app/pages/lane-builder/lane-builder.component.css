@@ -479,6 +479,50 @@
   color: var(--danger);
 }
 
+/* Блок 2 (round 2): site/temperature capability conflicts, shown at
+   selection time. Danger tone until an exception is explicitly accepted
+   (with a reason), at which point it switches to the same good tone used
+   for a resolved/positive state elsewhere. */
+.capability-conflict-banner {
+  grid-column: 1 / -1;
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+.capability-conflict-banner p {
+  margin: 0 0 8px;
+}
+.capability-conflict-banner__accept {
+  display: flex;
+  gap: 8px;
+}
+.capability-conflict-banner__accept input {
+  flex: 1;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-size: 0.82rem;
+}
+.capability-conflict-banner--accepted {
+  background: var(--good-bg);
+  color: var(--good);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.capability-conflict-banner--accepted p {
+  margin: 0;
+}
+.capability-conflict-banner__meta {
+  color: var(--text-faint);
+}
+
 .compliance-status-readout {
   display: flex;
   align-items: center;

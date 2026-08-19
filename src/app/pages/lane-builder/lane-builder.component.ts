@@ -8,7 +8,7 @@ import { projectCoordinate } from '../../core/map-geometry.service';
 import { CreateLaneInput, LaneWorkspaceStore } from '../../core/lane-workspace.store';
 import { BuilderCheckpoint, BuilderMode, BuilderSegment, LaneMapPoint, LogisticsLocation, MapHub } from '../../core/models';
 import { estimateRouteFromLocations, formatEstimatedDistanceKm, formatEstimatedDurationHours, RouteEstimate } from '../../core/route-estimate.util';
-import { deriveCertificationRequirement } from '../../core/site-attributes.util';
+import { CapabilityConflict, checkTemperatureCapabilityConflict, deriveCertificationRequirement, storageTypeForSite } from '../../core/site-attributes.util';
 import {
   BackendCertificationType,
   BackendCompany,
@@ -85,6 +85,44 @@ export class LaneBuilderPageComponent {
   // of the same catalog used for the "Compliance Company" pickers below
   // (feature/carrier-compliance, Stage 2).
   readonly complianceCarrierCompanies = computed(() => this.complianceCompanies().filter((c) => c.role === 'carrier'));
+
+  // Блок 2 (round 2): ORIGIN/DESTINATION SITE / FACILITY used to be free
+  // text, so SITE CAPABILITY had nowhere verifiable to come from — now a
+  // catalog selection (the same complianceCompanies() the "Compliance
+  // Company" pickers already use), with an explicit "Custom name
+  // (unverified)" escape hatch instead of silently accepting arbitrary
+  // text. CUSTOM_SITE_OPTION is a sentinel value for that <select> option,
+  // never itself persisted as the site name.
+  static readonly CUSTOM_SITE_OPTION = '__custom__';
+  readonly originSiteCustomMode = signal(false);
+  readonly destSiteCustomMode = signal(false);
+
+  readonly originSiteSelectValue = computed(() => {
+    if (this.originSiteCustomMode()) return LaneBuilderPageComponent.CUSTOM_SITE_OPTION;
+    const site = this.store.routeConfig().originSite.trim();
+    if (!site) return '';
+    return this.complianceCompanies().some((c) => c.name === site) ? site : LaneBuilderPageComponent.CUSTOM_SITE_OPTION;
+  });
+  readonly destSiteSelectValue = computed(() => {
+    if (this.destSiteCustomMode()) return LaneBuilderPageComponent.CUSTOM_SITE_OPTION;
+    const site = this.store.routeConfig().destinationSite.trim();
+    if (!site) return '';
+    return this.complianceCompanies().some((c) => c.name === site) ? site : LaneBuilderPageComponent.CUSTOM_SITE_OPTION;
+  });
+  readonly originSiteIsCustom = computed(() => this.originSiteSelectValue() === LaneBuilderPageComponent.CUSTOM_SITE_OPTION);
+  readonly destSiteIsCustom = computed(() => this.destSiteSelectValue() === LaneBuilderPageComponent.CUSTOM_SITE_OPTION);
+
+  onOriginSiteSelect(value: string): void {
+    const isCustom = value === LaneBuilderPageComponent.CUSTOM_SITE_OPTION;
+    this.originSiteCustomMode.set(isCustom);
+    this.store.updateRouteConfig({ originSite: isCustom ? '' : value });
+  }
+  onDestSiteSelect(value: string): void {
+    const isCustom = value === LaneBuilderPageComponent.CUSTOM_SITE_OPTION;
+    this.destSiteCustomMode.set(isCustom);
+    this.store.updateRouteConfig({ destinationSite: isCustom ? '' : value });
+  }
+
   readonly builderProductId = signal<number | null>(null);
   readonly builderOriginCompanyId = signal<number | null>(null);
   readonly builderDestCompanyId = signal<number | null>(null);
@@ -404,6 +442,73 @@ export class LaneBuilderPageComponent {
     const suggestion = this.certificationSuggestionForCheckpoint(idx);
     if (suggestion) this.updateCheckpointField(idx, 'certification', suggestion);
   }
+
+  // Блок 2 (round 2): warn at selection time, not after evaluation.
+  // Preview capability keyed on the checkpoint's own picked location code
+  // (stable and tied to real site identity) rather than the checkpoint's
+  // internal id (which lane-workspace.store.ts's createLane() reassigns
+  // fresh sequential ids for on commit — an id-keyed preview here would
+  // silently disagree with the capability the committed stop actually
+  // gets). Known limitation, not silently glossed over: this preview key
+  // and the committed stop's real key (site-attributes.util.ts's
+  // storageTypeForSite call sites, keyed on LaneStop.id) are DIFFERENT
+  // deterministic hashes, so this is a best-effort preview using the most
+  // stable identity available pre-commit, not a byte-for-byte guarantee
+  // of what the stop card will show after Evaluate Compliance.
+  checkpointCapabilityConflict(idx: number): CapabilityConflict {
+    const checkpoint = this.builderCheckpoints()[idx];
+    if (!checkpoint?.location) return { conflict: false, unverified: false, reason: null };
+    const siteLabel = `${checkpoint.location.city} (${checkpoint.location.code})`;
+    const capability = storageTypeForSite(checkpoint.location.code);
+    return checkTemperatureCapabilityConflict(siteLabel, capability, checkpoint.temperature);
+  }
+
+  // Keyed by checkpoint id (stable across reorders/re-renders within this
+  // browser session — not persisted past it, since this whole builder
+  // draft is itself local/unsaved state until Evaluate Compliance).
+  readonly acceptedCapabilityExceptions = signal<Map<number, { reason: string; acceptedAt: string }>>(new Map());
+  readonly capabilityExceptionDraftReason = signal<Record<number, string>>({});
+
+  checkpointAcceptedException(idx: number): { reason: string; acceptedAt: string } | null {
+    const checkpoint = this.builderCheckpoints()[idx];
+    if (!checkpoint) return null;
+    return this.acceptedCapabilityExceptions().get(checkpoint.id) ?? null;
+  }
+
+  setCapabilityExceptionDraftReason(idx: number, value: string): void {
+    const checkpoint = this.builderCheckpoints()[idx];
+    if (!checkpoint) return;
+    this.capabilityExceptionDraftReason.update((r) => ({ ...r, [checkpoint.id]: value }));
+  }
+
+  capabilityExceptionDraftReasonFor(idx: number): string {
+    const checkpoint = this.builderCheckpoints()[idx];
+    if (!checkpoint) return '';
+    return this.capabilityExceptionDraftReason()[checkpoint.id] ?? '';
+  }
+
+  acceptCapabilityException(idx: number): void {
+    const checkpoint = this.builderCheckpoints()[idx];
+    if (!checkpoint) return;
+    const reason = (this.capabilityExceptionDraftReason()[checkpoint.id] ?? '').trim();
+    if (!reason) return; // saving without a stated reason isn't an accepted exception, it's the silent pass-through this block exists to prevent
+    this.acceptedCapabilityExceptions.update((m) => {
+      const next = new Map(m);
+      next.set(checkpoint.id, { reason, acceptedAt: new Date().toISOString() });
+      return next;
+    });
+  }
+
+  revokeCapabilityException(idx: number): void {
+    const checkpoint = this.builderCheckpoints()[idx];
+    if (!checkpoint) return;
+    this.acceptedCapabilityExceptions.update((m) => {
+      const next = new Map(m);
+      next.delete(checkpoint.id);
+      return next;
+    });
+  }
+
   updateCheckpointCompany(idx: number, companyId: number | null): void {
     this.builderCheckpoints.update((cps) => { const u = [...cps]; u[idx] = { ...u[idx], companyId }; return u; });
   }

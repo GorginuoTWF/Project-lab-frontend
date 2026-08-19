@@ -156,15 +156,99 @@ export function isControlledSubstanceText(text: string | null | undefined): bool
   return /controlled substance/i.test(text ?? '');
 }
 
+// Блок 2 (round 2): REQUIRED HANDLING (what the cargo needs) vs SITE
+// CAPABILITY (what the site actually has) — the two ideas the old TEMP/
+// STORAGE labels didn't distinguish. HandlingRequirement mirrors
+// lane-editor.component.ts's own temperatureOptions vocabulary
+// ('2C - 8C (Cold Chain)' / '15C - 25C (Ambient)' / '-20C Frozen') rather
+// than inventing a second one.
+export type HandlingRequirement = 'ambient' | 'cold_chain_2_8' | 'frozen_minus_20';
+
+export function deriveHandlingRequirement(temperature: string | null | undefined): HandlingRequirement | null {
+  const normalized = (temperature ?? '').toLowerCase();
+  if (/-\s*20\s*c|frozen/.test(normalized)) return 'frozen_minus_20';
+  if (/cold|2\s*c\s*-\s*8\s*c/.test(normalized)) return 'cold_chain_2_8';
+  if (/ambient|15\s*c\s*-\s*25\s*c/.test(normalized)) return 'ambient';
+  return null; // free text this app doesn't recognize — never guess
+}
+
+// Domain reasoning for each row: a site that's colder than required can
+// always host a less-demanding requirement (a freezer can hold an ambient
+// or 2-8C shipment just fine); a site that's warmer than required cannot
+// (ambient storage cannot retroactively become a fridge). bonded_warehouse
+// and cross_dock are customs/transfer classifications, not temperature
+// infrastructure, so they carry no more capability than plain ambient
+// storage. controlled_substance_vault is a SECURITY classification,
+// independent of temperature — same reasoning, ambient-only unless this
+// app ever adds a real "climate-controlled vault" distinction. unspecified
+// means "we don't actually know" and deliberately claims no capability at
+// all — see checkTemperatureCapabilityConflict's handling of it below,
+// which treats an unknown capability as unverified, not as a confirmed
+// conflict.
+export const CAPABILITY_MATRIX: Record<StorageType, readonly HandlingRequirement[]> = {
+  ambient: ['ambient'],
+  bonded_warehouse: ['ambient'],
+  cross_dock: ['ambient'],
+  controlled_substance_vault: ['ambient'],
+  cold_chain_2_8: ['ambient', 'cold_chain_2_8'],
+  frozen: ['ambient', 'cold_chain_2_8', 'frozen_minus_20'],
+  unspecified: [],
+};
+
+export function siteCapabilityCoversRequirement(capability: StorageType, requirement: HandlingRequirement): boolean {
+  return CAPABILITY_MATRIX[capability].includes(requirement);
+}
+
+export interface CapabilityConflict {
+  conflict: boolean;
+  // True when the site's own capability is 'unspecified' — too little
+  // information to call this either compatible or a conflict. Distinct
+  // from `conflict` so callers can route it to notEvaluated/unverified
+  // handling instead of a hard block (Block 2 point 5's unverified_site).
+  unverified: boolean;
+  reason: string | null;
+}
+
+/**
+ * The pre-selection check Block 2 asks for: names BOTH sides of a
+ * conflict and the specific site, not a generic warning — e.g. "dhl
+ * office (Brussels) — bonded_warehouse, mode 2-8C unavailable".
+ */
+export function checkTemperatureCapabilityConflict(
+  siteLabel: string,
+  capability: StorageType,
+  temperature: string | null | undefined,
+): CapabilityConflict {
+  const requirement = deriveHandlingRequirement(temperature);
+  if (requirement === null) return { conflict: false, unverified: false, reason: null };
+  if (capability === 'unspecified') {
+    return {
+      conflict: false,
+      unverified: true,
+      reason: `${siteLabel} — site capability is unverified, so compatibility with ${requirement} handling can't be confirmed.`,
+    };
+  }
+  if (siteCapabilityCoversRequirement(capability, requirement)) {
+    return { conflict: false, unverified: false, reason: null };
+  }
+  return {
+    conflict: true,
+    unverified: false,
+    reason: `${siteLabel} — ${capability}, ${requirement} handling unavailable.`,
+  };
+}
+
 /**
  * The two required linkages: a cold-chain-requiring stop whose site
- * storage isn't cold_chain_2_8, and (independently) a controlled-substance
- * lane whose stop site isn't a controlled_substance_vault. Both checks run
- * per stop, using that stop's OWN requiresColdChain signal (its own
- * temperature) for the cold-chain case, but the LANE-level
- * requiresControlledSubstanceHandling for the controlled-substance case
- * (there is no per-stop "carries a controlled substance" signal — the
- * product is a property of the whole shipment, not one stop).
+ * storage can't cover it (per CAPABILITY_MATRIX — e.g. plain ambient
+ * storage cannot, but a colder frozen site legitimately can), and
+ * (independently) a controlled-substance lane whose stop site isn't a
+ * controlled_substance_vault. Both checks run per stop, using that stop's
+ * OWN requiresColdChain signal (its own temperature) for the cold-chain
+ * case, but the LANE-level requiresControlledSubstanceHandling for the
+ * controlled-substance case (there is no per-stop "carries a controlled
+ * substance" signal — the product is a property of the whole shipment,
+ * not one stop).
  */
 export function deriveSiteCapabilityRiskFlags(
   stops: readonly LaneStop[],
@@ -173,13 +257,18 @@ export function deriveSiteCapabilityRiskFlags(
   const flags: SiteCapabilityRiskFlag[] = [];
   for (const stop of stops) {
     const storageType = storageTypeForSite(stop.id);
-    if (requiresColdChainHandling(stop.temperature) && storageType !== 'cold_chain_2_8') {
+    // Uses the actual derived requirement level (cold_chain_2_8 vs
+    // frozen_minus_20), not just a blanket "needs cold chain" boolean —
+    // a cold_chain_2_8 site does NOT cover a frozen_minus_20 requirement,
+    // which requiresColdChainHandling alone can't distinguish.
+    const requirement = deriveHandlingRequirement(stop.temperature);
+    if (requirement !== null && requirement !== 'ambient' && !siteCapabilityCoversRequirement(storageType, requirement)) {
       flags.push({
         stopId: stop.id,
         stopName: stop.name,
         kind: 'cold_chain',
         storageType,
-        reason: `${stop.name}'s site storage is "${storageType}", not cold_chain_2_8, but this stop requires cold-chain handling (${stop.temperature}).`,
+        reason: `${stop.name}'s site storage is "${storageType}", which cannot cover ${requirement} handling (${stop.temperature}).`,
       });
     }
     if (options.requiresControlledSubstanceHandling && storageType !== 'controlled_substance_vault') {

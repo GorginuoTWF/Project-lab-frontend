@@ -1,12 +1,16 @@
 import { LaneStop } from './models';
 import {
+  CAPABILITY_MATRIX,
   STORAGE_TYPES,
   TRANSPORT_MODE_VOCABULARY,
   availableTransportModesForSegment,
+  checkTemperatureCapabilityConflict,
   deriveCertificationRequirement,
+  deriveHandlingRequirement,
   deriveSiteCapabilityRiskFlags,
   isControlledSubstanceText,
   requiresColdChainHandling,
+  siteCapabilityCoversRequirement,
   storageTypeForSite,
   supportedTransportModesForSite,
 } from './site-attributes.util';
@@ -129,6 +133,28 @@ describe('deriveSiteCapabilityRiskFlags — the two required linkages', () => {
     expect(flags).toHaveLength(0);
   });
 
+  // Блок 2 (round 2) domain fix: a frozen site is COLDER than a 2-8C
+  // requirement, not merely "not equal to it" — the old exact-match check
+  // incorrectly flagged this as a conflict.
+  it('does not flag a cold-chain (2-8C) requirement at a frozen site — frozen legitimately covers it', () => {
+    let id = 1;
+    while (storageTypeForSite(id) !== 'frozen') id++;
+    const stop = makeStop({ id, temperature: '2C - 8C (Cold Chain)' });
+
+    const flags = deriveSiteCapabilityRiskFlags([stop], { requiresControlledSubstanceHandling: false });
+    expect(flags).toHaveLength(0);
+  });
+
+  it('DOES flag a frozen (-20C) requirement at a merely cold_chain_2_8 site — that site is not cold enough', () => {
+    let id = 1;
+    while (storageTypeForSite(id) !== 'cold_chain_2_8') id++;
+    const stop = makeStop({ id, temperature: '-20C Frozen' });
+
+    const flags = deriveSiteCapabilityRiskFlags([stop], { requiresControlledSubstanceHandling: false });
+    expect(flags).toHaveLength(1);
+    expect(flags[0].kind).toBe('cold_chain');
+  });
+
   it('flags every stop on a controlled-substance lane whose site is not a controlled_substance_vault', () => {
     let id = 1;
     while (storageTypeForSite(id) === 'controlled_substance_vault') id++;
@@ -156,6 +182,80 @@ describe('deriveSiteCapabilityRiskFlags — the two required linkages', () => {
 
     const flags = deriveSiteCapabilityRiskFlags([stop], { requiresControlledSubstanceHandling: true });
     expect(flags.map((f) => f.kind).sort()).toEqual(['cold_chain', 'controlled_substance']);
+  });
+});
+
+describe('deriveHandlingRequirement', () => {
+  it('recognizes the three temperatureOptions strings lane-editor already uses', () => {
+    expect(deriveHandlingRequirement('2C - 8C (Cold Chain)')).toBe('cold_chain_2_8');
+    expect(deriveHandlingRequirement('15C - 25C (Ambient)')).toBe('ambient');
+    expect(deriveHandlingRequirement('-20C Frozen')).toBe('frozen_minus_20');
+  });
+
+  it('returns null for unrecognized free text rather than guessing', () => {
+    expect(deriveHandlingRequirement('Room temperature, ish')).toBeNull();
+    expect(deriveHandlingRequirement('')).toBeNull();
+  });
+});
+
+describe('CAPABILITY_MATRIX / siteCapabilityCoversRequirement', () => {
+  it('a colder site covers every less-demanding requirement (domain fix: frozen covers 2-8C)', () => {
+    expect(siteCapabilityCoversRequirement('frozen', 'frozen_minus_20')).toBe(true);
+    expect(siteCapabilityCoversRequirement('frozen', 'cold_chain_2_8')).toBe(true);
+    expect(siteCapabilityCoversRequirement('frozen', 'ambient')).toBe(true);
+  });
+
+  it('a warmer site never covers a colder requirement', () => {
+    expect(siteCapabilityCoversRequirement('cold_chain_2_8', 'frozen_minus_20')).toBe(false);
+    expect(siteCapabilityCoversRequirement('ambient', 'cold_chain_2_8')).toBe(false);
+  });
+
+  it('bonded_warehouse, cross_dock, and controlled_substance_vault carry no more capability than plain ambient storage', () => {
+    for (const capability of ['bonded_warehouse', 'cross_dock', 'controlled_substance_vault'] as const) {
+      expect(siteCapabilityCoversRequirement(capability, 'ambient')).toBe(true);
+      expect(siteCapabilityCoversRequirement(capability, 'cold_chain_2_8')).toBe(false);
+    }
+  });
+
+  it('unspecified claims no capability at all', () => {
+    expect(CAPABILITY_MATRIX.unspecified).toEqual([]);
+  });
+
+  it('every StorageType has a matrix row', () => {
+    for (const type of STORAGE_TYPES) {
+      expect(CAPABILITY_MATRIX[type]).toBeDefined();
+    }
+  });
+});
+
+describe('checkTemperatureCapabilityConflict', () => {
+  it('flags a real conflict naming both the site and both sides of the mismatch (the reported dhl office / bonded_warehouse / 2-8C case)', () => {
+    const result = checkTemperatureCapabilityConflict('dhl office (Brussels)', 'bonded_warehouse', '2C - 8C (Cold Chain)');
+    expect(result.conflict).toBe(true);
+    expect(result.unverified).toBe(false);
+    expect(result.reason).toContain('dhl office (Brussels)');
+    expect(result.reason).toContain('bonded_warehouse');
+    expect(result.reason).toContain('cold_chain_2_8');
+  });
+
+  it('does not flag a compatible combination', () => {
+    const result = checkTemperatureCapabilityConflict('Beta Cold Warehouse', 'cold_chain_2_8', '2C - 8C (Cold Chain)');
+    expect(result.conflict).toBe(false);
+    expect(result.reason).toBeNull();
+  });
+
+  it('marks an unspecified site capability as unverified, not a confirmed conflict', () => {
+    const result = checkTemperatureCapabilityConflict('Unknown Site', 'unspecified', '2C - 8C (Cold Chain)');
+    expect(result.conflict).toBe(false);
+    expect(result.unverified).toBe(true);
+    expect(result.reason).not.toBeNull();
+  });
+
+  it('does not flag anything when the temperature text is not one this app recognizes', () => {
+    const result = checkTemperatureCapabilityConflict('Some Site', 'ambient', 'Room temperature, ish');
+    expect(result.conflict).toBe(false);
+    expect(result.unverified).toBe(false);
+    expect(result.reason).toBeNull();
   });
 });
 
