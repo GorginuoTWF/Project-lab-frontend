@@ -13,8 +13,119 @@
   </div>
 </div>
 
+<!-- ── Certificate directory (round 4, Блок 2 — merged in from the former
+     standalone /expiring page) ────────────────────────────────────────── -->
+<ng-container *ngIf="laneId() === null">
+  <div class="cert-directory-window-filter" role="tablist" aria-label="Filter by expiry window">
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="windowFilter() === 'all'"
+      [class.cert-directory-window-filter__tab--active]="windowFilter() === 'all'"
+      class="cert-directory-window-filter__tab"
+      (click)="setWindowFilter('all')"
+    >
+      All ({{ certRows().length }})
+    </button>
+    <button
+      type="button"
+      role="tab"
+      *ngFor="let w of windowOrder"
+      [attr.aria-selected]="windowFilter() === w"
+      [class.cert-directory-window-filter__tab--active]="windowFilter() === w"
+      class="cert-directory-window-filter__tab"
+      (click)="setWindowFilter(w)"
+    >
+      {{ windowLabel[w] }} ({{ certRowsByWindow()[w].length }})
+    </button>
+  </div>
+
+  <p *ngIf="certDirectoryLoading()" class="empty-state-text">Loading certificate directory…</p>
+  <p *ngIf="certDirectoryError()" class="report-error">{{ certDirectoryError() }}</p>
+
+  <ng-container *ngIf="!certDirectoryLoading() && !certDirectoryError()">
+    <div class="expiring-window" *ngFor="let w of filteredWindows()">
+      <h2 class="expiring-window__title">
+        {{ windowLabel[w] }}
+        <span class="expiring-window__count">({{ certRowsByWindow()[w].length }})</span>
+      </h2>
+      <p *ngIf="certRowsByWindow()[w].length === 0" class="empty-state-text">Nothing in this window.</p>
+      <table *ngIf="certRowsByWindow()[w].length" class="expiring-table">
+        <thead>
+          <tr>
+            <th>Company</th>
+            <th>Certification</th>
+            <th>Expires</th>
+            <th>Days remaining</th>
+            <th>Status</th>
+            <th>Document</th>
+            <th>Affected routes</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let row of certRowsByWindow()[w]">
+            <td>{{ row.company_name }}</td>
+            <td>{{ row.certification_code }} — {{ row.certification_name }}</td>
+            <td>{{ row.expires_at }}</td>
+            <td [class.expiring-table__days--overdue]="row.daysRemaining < 0">{{ row.daysRemaining }}</td>
+            <td><span class="status-chip status-chip--sm" [class]="'status-chip--' + row.status">{{ statusLabel[row.status] }}</span></td>
+            <td>{{ row.has_document ? '✓' : '—' }}</td>
+            <td>
+              <span *ngIf="row.affected_lane_ids.length === 0" class="empty-state-text">none</span>
+              <a *ngFor="let laneId of row.affected_lane_ids" [routerLink]="['/compliance-report', laneId]" class="expiring-table__lane-link">Lane #{{ laneId }}</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Блок 3 item 3 (round 3): "not expiring", but the same underlying
+         question — "do we actually know". Always shown regardless of the
+         window filter above, since it's its own category, not a window
+         bucket. -->
+    <div class="expiring-window">
+      <h2 class="expiring-window__title">
+        Unknown / Not Held
+        <span class="expiring-window__count">({{ unknownOrNotHeld().length }})</span>
+      </h2>
+      <p class="expiring-window__hint">Not "expiring" — a real, distinct gap: no record on file at all, or a confirmed absence.</p>
+      <p *ngIf="unknownOrNotHeld().length === 0" class="empty-state-text">Nothing unresolved.</p>
+      <table *ngIf="unknownOrNotHeld().length" class="expiring-table">
+        <thead>
+          <tr>
+            <th>Route</th>
+            <th>Company</th>
+            <th>Certification</th>
+            <th>Status</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let gap of unknownOrNotHeld()">
+            <td>
+              <a [routerLink]="['/compliance-report', gap.lane_id]" class="expiring-table__lane-link">
+                Lane #{{ gap.lane_id }}<ng-container *ngIf="gap.stop_sequence !== null"> · Stop #{{ gap.stop_sequence }}</ng-container><ng-container *ngIf="gap.leg_sequence !== null"> · Leg #{{ gap.leg_sequence }}</ng-container>
+              </a>
+            </td>
+            <td>{{ gap.company_name }}</td>
+            <td>{{ gap.certification_code }}</td>
+            <td><span class="status-chip status-chip--sm" [class]="'status-chip--' + gap.status">{{ gap.status }}</span></td>
+            <td>{{ gap.reason }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </ng-container>
+</ng-container>
+
 <!-- ── Lane picker ─────────────────────────────────────────────────────── -->
 <ng-container *ngIf="laneId() === null">
+  <div class="page-header">
+    <div>
+      <p class="page-eyebrow">Your Lanes</p>
+      <h2>Open a lane's full certificate matrix</h2>
+    </div>
+  </div>
   <p *ngIf="lanesLoading()" class="empty-state-text">Loading lanes…</p>
   <p *ngIf="lanesError()" class="report-error">{{ lanesError() }}</p>
   <div *ngIf="!lanesLoading() && !lanesError() && lanes().length === 0" class="empty-state">

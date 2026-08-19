@@ -29,10 +29,12 @@ export const routes: Routes = [
       // per-lane certificate matrix.
       { path: 'compliance-report', loadComponent: () => import('./pages/compliance-report/compliance-report.component').then((m) => m.ComplianceReportPageComponent) },
       { path: 'compliance-report/:laneId', loadComponent: () => import('./pages/compliance-report/compliance-report.component').then((m) => m.ComplianceReportPageComponent) },
-      // Блок 3, round 3: a dedicated "what's expiring" screen, not just a
-      // sidebar count — grouped by window (expired/0-30/31-60/61-90) plus
-      // the unknown/not_held section GET /api/expiring now also returns.
-      { path: 'expiring', loadComponent: () => import('./pages/expiring/expiring.component').then((m) => m.ExpiringPageComponent) },
+      // Round 4, Блок 2: the standalone "what's expiring" screen (Блок 3,
+      // round 3) was merged into compliance-report's certificate directory
+      // (window filter: all/expired/0-30/31-60/61-90) — same page, same
+      // sidebar counter, one fewer route. Kept as a redirect so any
+      // bookmark/link to the old URL still lands somewhere real.
+      { path: 'expiring', pathMatch: 'full', redirectTo: 'compliance-report' },
       // A few reasonable aliases people might type or bookmark.
       { path: 'dashboard', pathMatch: 'full', redirectTo: 'analysis' },
       { path: 'reports', pathMatch: 'full', redirectTo: 'analysis' },

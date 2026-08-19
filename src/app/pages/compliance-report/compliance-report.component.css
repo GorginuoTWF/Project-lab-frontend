@@ -1,6 +1,89 @@
 /* .report-error now lives in global styles.css — shared with the lane
    builder's compliance evaluation error message. */
 
+/* ── Certificate directory (round 4, Блок 2 — merged in from the former
+   standalone /expiring page; .expiring-* rules ported verbatim from that
+   page's own stylesheet before it was deleted) ──────────────────────── */
+
+.cert-directory-window-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.cert-directory-window-filter__tab {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-faint);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.cert-directory-window-filter__tab:hover {
+  color: var(--text);
+}
+.cert-directory-window-filter__tab--active {
+  border-color: var(--primary-strong);
+  color: var(--primary-strong);
+  background: var(--primary-bg, var(--surface));
+}
+
+.expiring-window {
+  margin-bottom: 24px;
+  padding: 16px 18px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.expiring-window__title {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.expiring-window__count {
+  color: var(--text-faint);
+  font-weight: 400;
+}
+.expiring-window__hint {
+  margin: 0 0 10px;
+  font-size: 0.82rem;
+  color: var(--text-faint);
+}
+
+.expiring-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.84rem;
+}
+.expiring-table th,
+.expiring-table td {
+  padding: 8px 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+}
+.expiring-table th {
+  color: var(--text-faint);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+}
+.expiring-table__days--overdue {
+  color: var(--danger);
+  font-weight: 700;
+}
+.expiring-table__lane-link {
+  display: inline-block;
+  margin-right: 8px;
+  color: var(--accent, var(--primary));
+  text-decoration: none;
+}
+.expiring-table__lane-link:hover {
+  text-decoration: underline;
+}
+
 /* ── Lane picker ─────────────────────────────────────────────────────── */
 
 .empty-state {

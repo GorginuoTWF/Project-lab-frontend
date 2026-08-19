@@ -243,6 +243,11 @@ export interface ExpiringCertification {
   // Блок 3 (round 3): the caller's own lanes this company touches — never
   // another user's, same ownership boundary the endpoint itself enforces.
   affected_lane_ids: number[];
+  // Round 4, Блок 2: which array this entry is ALSO in, restated on the
+  // entry itself — lets the merged certificate-directory page render one
+  // flat, filterable table instead of needing positional bucket knowledge.
+  status: 'expiring_soon' | 'expired';
+  has_document: boolean;
 }
 
 // Блок 3 (round 3): a required certification with no record on file at

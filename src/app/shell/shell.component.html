@@ -112,7 +112,13 @@
         </svg>
         Compliance Risk
       </a>
-      <a routerLink="/expiring" routerLinkActive="sidebar-link--active" class="sidebar-link">
+      <a
+        routerLink="/compliance-report"
+        [queryParams]="{ window: '0-30' }"
+        routerLinkActive="sidebar-link--active"
+        [routerLinkActiveOptions]="{ paths: 'exact', queryParams: 'exact', fragment: 'ignored', matrixParams: 'ignored' }"
+        class="sidebar-link"
+      >
         <svg class="sidebar-link__icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
           <path d="M10 5v5l3 3" />
           <circle cx="10" cy="10" r="7.5" />

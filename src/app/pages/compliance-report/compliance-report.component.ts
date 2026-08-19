@@ -16,8 +16,11 @@ import {
   ComplianceRiskService,
   ComplianceStatus,
   DocumentIntegrityResult,
+  ExpiringCertification,
+  ExpiringOverview,
   LaneAssessmentDetail,
   LaneAssessmentSummary,
+  UnknownOrNotHeldCertification,
 } from '../../core/compliance-risk.service';
 import { SessionStore } from '../../core/session.store';
 import { formatLeadTime } from '../../core/lane-format.util';
@@ -54,6 +57,31 @@ interface LegRow {
 
 const STATUS_LABEL = COMPLIANCE_STATUS_LABEL;
 const STATUS_ICON = COMPLIANCE_STATUS_ICON;
+
+// Round 4, Блок 2: merged in from the deleted standalone /expiring page —
+// same four window buckets, same values, no new ones added. 'all' is not a
+// fifth bucket; it means "don't filter", i.e. show every bucket the
+// endpoint already returns (bounded by CERT_DIRECTORY_WINDOW_DAYS below,
+// same as the old page's own default).
+type ExpiryWindow = 'expired' | '0-30' | '31-60' | '61-90';
+type ExpiryWindowFilter = 'all' | ExpiryWindow;
+
+interface CertDirectoryRow extends ExpiringCertification {
+  daysRemaining: number;
+  window: ExpiryWindow;
+}
+
+const WINDOW_LABEL: Record<ExpiryWindow, string> = {
+  expired: 'Expired',
+  '0-30': '0-30 days',
+  '31-60': '31-60 days',
+  '61-90': '61-90 days',
+};
+const WINDOW_ORDER: ExpiryWindow[] = ['expired', '0-30', '31-60', '61-90'];
+// Same 90-day fetch window the old /expiring page used — "all" means "all
+// of what's fetched", not literally unbounded (the backend caps `days` at
+// 365 regardless; 90 was already this feature's own established scope).
+const CERT_DIRECTORY_WINDOW_DAYS = 90;
 
 // Companies, certification types, and products have no owner column (see
 // migrations/0002-0006) — they're a shared catalog, so the five companies
@@ -117,6 +145,49 @@ export class ComplianceReportPageComponent {
   readonly lanes = signal<BackendLane[]>([]);
   readonly lanesLoading = signal(false);
   readonly lanesError = signal('');
+
+  // ── Certificate directory (round 4, Блок 2) ─────────────────────────────
+  // Merged in from the deleted standalone /expiring page: GET /api/expiring
+  // fetched once for the lane-list view, bucketed client-side into
+  // expired/0-30/31-60/61-90 by real days-remaining arithmetic — identical
+  // logic to what that page did, just living here now.
+  readonly windowOrder = WINDOW_ORDER;
+  readonly windowLabel = WINDOW_LABEL;
+  readonly certDirectoryLoading = signal(false);
+  readonly certDirectoryError = signal('');
+  private readonly certOverview = signal<ExpiringOverview | null>(null);
+  readonly windowFilter = signal<ExpiryWindowFilter>('all');
+
+  readonly certRows = computed<CertDirectoryRow[]>(() => {
+    const data = this.certOverview();
+    if (!data) return [];
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const toRow = (cert: ExpiringCertification): CertDirectoryRow => {
+      const expiry = new Date(cert.expires_at + 'T00:00:00');
+      const daysRemaining = Math.round((expiry.getTime() - today.getTime()) / (24 * 60 * 60 * 1000));
+      const window: ExpiryWindow = daysRemaining < 0 ? 'expired' : daysRemaining <= 30 ? '0-30' : daysRemaining <= 60 ? '31-60' : '61-90';
+      return { ...cert, daysRemaining, window };
+    };
+    return [...data.expired, ...data.expiring_soon].map(toRow).sort((a, b) => a.daysRemaining - b.daysRemaining);
+  });
+
+  readonly certRowsByWindow = computed<Record<ExpiryWindow, CertDirectoryRow[]>>(() => {
+    const grouped: Record<ExpiryWindow, CertDirectoryRow[]> = { expired: [], '0-30': [], '31-60': [], '61-90': [] };
+    for (const row of this.certRows()) grouped[row.window].push(row);
+    return grouped;
+  });
+
+  // The window control's "count per bucket" badges always reflect every
+  // bucket regardless of the current filter — only the table rows below
+  // narrow down, so switching windows never hides how many are in the
+  // others.
+  readonly filteredWindows = computed<ExpiryWindow[]>(() => {
+    const filter = this.windowFilter();
+    return filter === 'all' ? this.windowOrder : [filter];
+  });
+
+  readonly unknownOrNotHeld = computed<UnknownOrNotHeldCertification[]>(() => this.certOverview()?.unknown_or_not_held ?? []);
 
   readonly assessment = signal<ComplianceAssessment | null>(null);
   readonly reportLoading = signal(false);
@@ -256,8 +327,40 @@ export class ComplianceReportPageComponent {
       } else {
         this.laneId.set(null);
         void this.loadLaneList();
+        void this.loadCertDirectory();
       }
     });
+    // Round 4, Блок 2: the sidebar's "What's Expiring" badge (still
+    // rendered by shell.component.ts, unchanged) now links here with
+    // ?window=0-30 instead of navigating to the deleted /expiring page.
+    // Must be a live subscription, not a one-time snapshot read: this page
+    // is already open (laneId === null) when that link is clicked from the
+    // sidebar most of the time, and Angular reuses the existing component
+    // instance for a same-route, query-params-only navigation — the
+    // constructor does not re-run, only this subscription fires again.
+    this.route.queryParamMap.subscribe((params) => {
+      const requestedWindow = params.get('window');
+      if (requestedWindow === 'expired' || requestedWindow === '0-30' || requestedWindow === '31-60' || requestedWindow === '61-90') {
+        this.windowFilter.set(requestedWindow);
+      }
+    });
+  }
+
+  setWindowFilter(filter: ExpiryWindowFilter): void {
+    this.windowFilter.set(filter);
+  }
+
+  async loadCertDirectory(): Promise<void> {
+    this.certDirectoryLoading.set(true);
+    this.certDirectoryError.set('');
+    try {
+      const overview = await this.complianceRisk.getExpiringOverview(CERT_DIRECTORY_WINDOW_DAYS);
+      this.certOverview.set(overview);
+    } catch {
+      this.certDirectoryError.set('Could not load the certificate directory — is the backend running?');
+    } finally {
+      this.certDirectoryLoading.set(false);
+    }
   }
 
   async loadLaneList(): Promise<void> {
